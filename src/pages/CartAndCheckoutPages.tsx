@@ -262,6 +262,8 @@ interface CheckoutPageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
+const CHECKOUT_ENABLED = false;
+
 export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   items,
   appliedCoupon,
@@ -306,6 +308,45 @@ export const CheckoutPage: React.FC<CheckoutPageProps> = ({
   }
 
   const total = Math.max(0, subtotal - discount) + deliveryFee;
+
+  if (!CHECKOUT_ENABLED) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-5">
+        <div className="mx-auto w-14 h-14 rounded-full bg-[#F7F3EC] border border-[#E9DFD1] flex items-center justify-center">
+          <ShieldCheck className="w-7 h-7 text-[#B58A4A]" />
+        </div>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#B58A4A]">
+          Unity Leather
+        </p>
+        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#24150F]">
+          Online Checkout Is Temporarily Unavailable
+        </h1>
+        <p className="text-sm leading-relaxed text-[#382318]/80 max-w-lg mx-auto">
+          We are preparing a secure ordering system. You can continue browsing the catalogue.
+          Please contact our showroom to confirm product availability before making a purchase.
+        </p>
+        <div className="flex flex-wrap justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'shop', category: 'all' })}
+            className="px-6 py-3 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider"
+          >
+            Browse Catalogue
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'cart' })}
+            className="px-6 py-3 border border-[#24150F] text-[#24150F] text-xs font-semibold uppercase tracking-wider"
+          >
+            Return to Cart
+          </button>
+        </div>
+        <p className="text-xs text-[#382318]/70">
+          Showroom: {settings.storePhone}
+        </p>
+      </div>
+    );
+  }
 
   if (confirmedOrder) {
     return (
