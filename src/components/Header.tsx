@@ -294,13 +294,7 @@ export const Header: React.FC<HeaderProps> = ({
                       Track Order
                     </button>
                     <div className="my-1 border-t border-[#E9DFD1]" />
-                    <button
-                      type="button"
-                      onClick={() => handleNavClick({ name: 'admin', tab: 'overview' })}
-                      className="w-full text-left px-4 py-2 text-xs font-semibold text-[#382318] hover:bg-[#F7F3EC]"
-                    >
-                      Admin Console
-                    </button>
+
                   </div>
                 )}
               </div>
