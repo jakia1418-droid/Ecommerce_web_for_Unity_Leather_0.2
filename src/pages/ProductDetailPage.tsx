@@ -44,9 +44,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   }, [product]);
 
   const isWishlisted = wishlistIds.includes(product.id);
-  const hasDiscount =
-    typeof product.originalPriceBdt === 'number' &&
-    product.originalPriceBdt > product.priceBdt;
 
   const relatedProducts = allProducts
     .filter((p) => p.id !== product.id && p.categoryId === product.categoryId)
@@ -133,11 +130,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 {formatBdt(product.priceBdt)}
               </span>
               <span className="text-[10px] uppercase tracking-wide text-[#8A6A3D]">Indicative sample price — confirm with showroom</span>
-              {hasDiscount && (
-                <span className="text-sm text-[#382318]/55 line-through">
-                  {formatBdt(product.originalPriceBdt!)}
-                </span>
-              )}
+
             </div>
           </div>
 
