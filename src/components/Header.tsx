@@ -6,6 +6,7 @@ import {
   Menu,
   Phone,
   Search,
+  ShoppingBag,
   X,
 } from 'lucide-react';
 import type { AppRoute, StoreSettings } from '../types';
