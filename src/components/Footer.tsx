@@ -207,7 +207,7 @@ export const Footer: React.FC<FooterProps> = ({
           <p>
             © {new Date().getFullYear()} {settings.storeName} · {settings.storeAddress}.
           </p>
-          <p>Supported Payments: {settings.enabledPayments.join(' · ')}</p>
+          <p>Public catalogue showcase · Online ordering is not available yet.</p>
         </div>
       </div>
     </footer>
