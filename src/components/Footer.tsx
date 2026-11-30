@@ -163,41 +163,24 @@ export const Footer: React.FC<FooterProps> = ({
           </ul>
         </div>
 
-        {/* Account & Admin */}
+        {/* Showroom Support */}
         <div className="lg:col-span-2 space-y-3">
           <h3 className="font-display text-lg font-semibold text-white tracking-wide">
-            Account & Admin
+            Showroom Support
           </h3>
-          <ul className="space-y-2 text-sm text-[#E9DFD1]/80">
-            <li>
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'auth', mode: 'login' })}
-                className="hover:text-[#B58A4A] transition-colors text-left"
-              >
-                Login / Register
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'account', tab: 'orders' })}
-                className="hover:text-[#B58A4A] transition-colors text-left"
-              >
-                Customer Account
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'design-system' })}
-                className="hover:text-[#B58A4A] transition-colors text-left"
-              >
-                Brand Guidelines
-              </button>
-            </li>
-
-          </ul>
+          <a
+            href="tel:01721700847"
+            className="block text-sm text-[#E9DFD1]/80 hover:text-[#B58A4A] transition-colors"
+          >
+            Call 01721700847
+          </a>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'design-system' })}
+            className="text-sm text-[#E9DFD1]/80 hover:text-[#B58A4A] transition-colors text-left"
+          >
+            Brand Guidelines
+          </button>
         </div>
       </div>
 
