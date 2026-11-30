@@ -173,7 +173,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <span className="text-xs font-semibold text-[#24150F]">
                 EU Size{' '}
                 <span className="font-normal text-[#382318]/70 tabular-nums">
-                  ({stockForSize > 0 ? `${stockForSize} pairs at showroom` : 'Confirm at store'})
+                  (sample size range — confirm availability at showroom)
                 </span>
               </span>
               <button
