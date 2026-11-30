@@ -21,14 +21,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onToggleWishlist,
   onQuickAdd,
 }) => {
-  const hasDiscount =
-    typeof product.originalPriceBdt === 'number' &&
-    product.originalPriceBdt > product.priceBdt;
-  const discountPct = hasDiscount
-    ? Math.round(
-        ((product.originalPriceBdt! - product.priceBdt) / product.originalPriceBdt!) * 100
-      )
-    : 0;
 
   return (
     <article className="group bg-white border border-[#E9DFD1] flex flex-col transition-all duration-200 hover:border-[#B58A4A] hover:shadow-[0_8px_24px_rgba(36,21,15,0.08)]">
@@ -47,15 +39,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
           />
         </button>
-
-        {/* Discount Badge */}
-        {hasDiscount && (
-          <div className="absolute top-2.5 left-2.5 pointer-events-none">
-            <span className="inline-block bg-[#24150F] text-[#F7F3EC] text-[11px] font-semibold px-2 py-1 tabular-nums">
-              -{discountPct}%
-            </span>
-          </div>
-        )}
 
         {/* Quick View & Wishlist Icons */}
         <div className="absolute top-2.5 right-2.5 flex flex-col gap-1.5">
@@ -108,11 +91,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               {formatBdt(product.priceBdt)}
             </span>
             <span className="text-[10px] uppercase tracking-wide text-[#8A6A3D]">Sample price</span>
-            {hasDiscount && (
-              <span className="text-xs text-[#382318]/55 line-through">
-                {formatBdt(product.originalPriceBdt!)}
-              </span>
-            )}
+
           </div>
         </div>
 
