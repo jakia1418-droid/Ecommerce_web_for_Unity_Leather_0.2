@@ -53,7 +53,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     maxPrice: 7000,
     size: null,
     color: null,
-    onlyDiscounted: false,
     onlyConfirmable: false,
   });
 
@@ -100,12 +99,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
         return false;
       }
       if (appliedFilters.color && !p.colors.some((c) => c.name === appliedFilters.color)) {
-        return false;
-      }
-      if (
-        appliedFilters.onlyDiscounted &&
-        !(p.originalPriceBdt && p.originalPriceBdt > p.priceBdt)
-      ) {
         return false;
       }
       if (appliedFilters.onlyConfirmable && p.stockStatus !== 'Sample — Confirm at Store') {
