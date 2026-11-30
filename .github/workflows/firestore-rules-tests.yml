@@ -36,5 +36,11 @@ jobs:
       - name: Install project dependencies
         run: npm install --no-audit --no-fund
 
+      - name: TypeScript validation
+        run: npm run lint
+
+      - name: Production frontend build
+        run: npm run build
+
       - name: Run Firestore Rules tests in the Emulator
         run: npx --yes firebase-tools emulators:exec --project demo-unity-leather --only firestore "npx vitest run tests/firestore.rules.test.ts"
