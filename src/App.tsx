@@ -479,15 +479,6 @@ function StorefrontApp() {
     showToast('Review submitted for showroom moderation.');
   };
 
-  const handleSubscribeNewsletter = async (email: string) => {
-    await fetch('/api/newsletter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    });
-    showToast('Subscribed to Unity Leather updates.');
-  };
-
   const activeProduct =
     route.name === 'product'
       ? products.find((p) => p.id === route.productId) || products[0]
@@ -667,7 +658,6 @@ function StorefrontApp() {
         <Footer
           settings={settings}
           onNavigate={navigate}
-          onSubscribeNewsletter={handleSubscribeNewsletter}
         />
 
         <CartDrawer
