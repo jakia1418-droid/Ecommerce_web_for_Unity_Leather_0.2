@@ -564,8 +564,6 @@ function StorefrontApp() {
               recentlyViewedIds={recentlyViewedIds}
               wishlistIds={wishlistIds}
               onNavigate={navigate}
-              onAddToCart={addToCart}
-              onBuyNow={handleBuyNow}
               onToggleWishlist={handleToggleWishlist}
               onOpenSizeGuide={() => setSizeGuideOpen(true)}
               onQuickView={setQuickViewProduct}
@@ -690,7 +688,6 @@ function StorefrontApp() {
           product={quickViewProduct}
           isWishlisted={quickViewProduct ? wishlistIds.includes(quickViewProduct.id) : false}
           onClose={() => setQuickViewProduct(null)}
-          onAddToCart={addToCart}
           onToggleWishlist={handleToggleWishlist}
           onViewFullDetails={(productId) => navigate({ name: 'product', productId })}
         />
