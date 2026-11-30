@@ -1,5 +1,5 @@
 import React from 'react';
-import { Eye, Heart, ShoppingCart } from 'lucide-react';
+import { Eye, Heart } from 'lucide-react';
 import type { Product } from '../types';
 import { formatBdt } from '../data/catalog';
 import { SafeImage } from './SafeImage';
@@ -102,11 +102,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </h3>
           </button>
 
-          {/* Current Price & Original Price */}
+          {/* Indicative sample price only; confirm with showroom */}
           <div className="mt-2 flex items-baseline gap-2 flex-wrap tabular-nums">
             <span className="text-sm sm:text-base font-bold text-[#24150F]">
               {formatBdt(product.priceBdt)}
             </span>
+            <span className="text-[10px] uppercase tracking-wide text-[#8A6A3D]">Sample price</span>
             {hasDiscount && (
               <span className="text-xs text-[#382318]/55 line-through">
                 {formatBdt(product.originalPriceBdt!)}
@@ -115,14 +116,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
         </div>
 
-        {/* Full-Width Add to Cart Action */}
+        {/* Catalogue action — no online ordering during showcase launch */}
         <button
           type="button"
-          onClick={() => onQuickAdd(product)}
+          onClick={() => onOpenProduct(product.id)}
           className="w-full py-2.5 px-3 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318] transition-colors inline-flex items-center justify-center gap-1.5"
         >
-          <ShoppingCart className="w-3.5 h-3.5 text-[#B58A4A]" />
-          <span>Add to Cart</span>
+          <Eye className="w-3.5 h-3.5 text-[#B58A4A]" />
+          <span>View Details</span>
         </button>
       </div>
     </article>
