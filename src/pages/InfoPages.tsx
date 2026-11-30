@@ -1,14 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Check,
   ChevronDown,
   Clock,
   Facebook,
   MapPin,
-  PackageSearch,
   Phone,
 } from 'lucide-react';
-import type { AppRoute, OrderStatus, StoreSettings } from '../types';
+import type { AppRoute, StoreSettings } from '../types';
 import {
   FUTURE_CATEGORIES_ROADMAP,
   STORE_IMAGES,
@@ -24,14 +23,6 @@ interface InfoPageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-const ORDER_STEPS: OrderStatus[] = [
-  'Pending Verification',
-  'Confirmed',
-  'Packed',
-  'In Transit',
-  'Delivered',
-];
-
 export const InfoPages: React.FC<InfoPageProps> = ({
   route,
   settings,
@@ -44,35 +35,7 @@ export const InfoPages: React.FC<InfoPageProps> = ({
   const [contactPhone, setContactPhone] = useState('');
   const [contactSubject, setContactSubject] = useState('');
   const [contactMessage, setContactMessage] = useState('');
-  const [trackInput, setTrackInput] = useState(
-    route.name === 'track-order' && route.orderId ? route.orderId : 'UL-SAMPLE-1001'
-  );
-  const [trackedOrder, setTrackedOrder] = useState<any | null>(null);
-  const [trackError, setTrackError] = useState('');
 
-  const lookupOrder = async (orderId: string) => {
-    setTrackError('');
-    try {
-      const res = await fetch(`/api/orders/track/${encodeURIComponent(orderId.trim())}`);
-      if (!res.ok) {
-        setTrackedOrder(null);
-        setTrackError(
-          `Order ID not found. Please check your order code or call ${settings.storePhone}.`
-        );
-        return;
-      }
-      const data = await res.json();
-      setTrackedOrder(data.order);
-    } catch {
-      setTrackError('Unable to reach order tracking service right now.');
-    }
-  };
-
-  useEffect(() => {
-    if (route.name === 'track-order') {
-      lookupOrder(route.orderId || 'UL-SAMPLE-1001');
-    }
-  }, [route.name]);
 
   if (route.name === 'about') {
     return (
@@ -194,24 +157,25 @@ export const InfoPages: React.FC<InfoPageProps> = ({
               <div className="p-5 bg-[#F7F3EC] border border-[#B58A4A] text-sm text-[#24150F] flex items-center gap-2.5">
                 <Check className="w-4 h-4 text-[#B58A4A]" />
                 <span>
-                  Your message has been saved to our store desk. For immediate sizing or stock
-                  confirmation, call {settings.storePhone}.
+                  Your enquiry has been prepared in WhatsApp. Please review it and tap Send to deliver it to our showroom. If WhatsApp did not open, call {settings.storePhone}.
                 </span>
               </div>
             ) : (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  await fetch('/api/contact', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      name: contactName,
-                      phone: contactPhone,
-                      subject: contactSubject,
-                      message: contactMessage,
-                    }),
-                  });
+                  const inquiry = [
+                    'Unity Leather showroom enquiry',
+                    'Name: ' + contactName,
+                    'Phone: ' + contactPhone,
+                    'Subject: ' + contactSubject,
+                    'Message: ' + contactMessage,
+                  ].join('\\n');
+                  window.open(
+                    'https://wa.me/8801721700847?text=' + encodeURIComponent(inquiry),
+                    '_blank',
+                    'noopener,noreferrer'
+                  );
                   setContactSent(true);
                 }}
                 className="space-y-4"
@@ -267,93 +231,17 @@ export const InfoPages: React.FC<InfoPageProps> = ({
   }
 
   if (route.name === 'track-order') {
-    const activeIdx = trackedOrder ? ORDER_STEPS.indexOf(trackedOrder.status) : -1;
     return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 lg:py-16 space-y-8">
-        <div>
-          <div className="text-xs uppercase tracking-[0.18em] text-[#B58A4A] font-medium">
-            Shipment Status
-          </div>
-          <h1 className="mt-1 font-display text-4xl font-semibold text-[#24150F]">
-            Track Your Order
-          </h1>
-          <p className="mt-2 text-sm text-[#382318]/80">
-            Enter your Unity Leather Order ID (try <span className="font-mono">UL-SAMPLE-1001</span>{' '}
-            or an order placed at checkout).
-          </p>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            lookupOrder(trackInput);
-          }}
-          className="flex flex-col sm:flex-row gap-3 bg-white border border-[#E9DFD1] p-4"
-        >
-          <div className="flex-1 flex items-center gap-2.5 px-2">
-            <PackageSearch className="w-4 h-4 text-[#B58A4A]" />
-            <input
-              type="text"
-              value={trackInput}
-              onChange={(e) => setTrackInput(e.target.value)}
-              placeholder="Enter Order ID (e.g. UL-SAMPLE-1001)"
-              className="w-full text-sm font-mono text-[#24150F] focus:outline-none"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-6 py-2.5 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider"
-          >
-            Check Status
-          </button>
-        </form>
-
-        {trackedOrder ? (
-          <div className="bg-white border border-[#E9DFD1] p-6 sm:p-8 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E9DFD1]">
-              <div>
-                <div className="font-mono text-base font-semibold text-[#24150F]">
-                  {trackedOrder.id}
-                </div>
-                <div className="text-xs text-[#382318]/75">
-                  {trackedOrder.customerName} · {trackedOrder.district} · {trackedOrder.createdAt}
-                </div>
-              </div>
-              <div className="text-sm font-semibold tabular-nums text-[#24150F]">
-                {formatBdt(trackedOrder.totalBdt)}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-              {ORDER_STEPS.map((step, idx) => {
-                const completed = idx <= activeIdx;
-                return (
-                  <div
-                    key={step}
-                    className={`p-3 border text-xs ${
-                      completed
-                        ? 'border-[#24150F] bg-[#24150F] text-[#F7F3EC]'
-                        : 'border-[#E9DFD1] bg-[#F7F3EC] text-[#382318]/65'
-                    }`}
-                  >
-                    <div className="font-mono text-[10px] opacity-70">0{idx + 1}</div>
-                    <div className="mt-1 font-medium">{step}</div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          trackError && (
-            <div className="bg-white border border-[#E9DFD1] p-6 text-sm text-[#382318]">
-              {trackError}
-            </div>
-          )
-        )}
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 lg:py-16 space-y-5">
+        <div className="text-xs uppercase tracking-[0.18em] text-[#B58A4A] font-medium">Customer Care</div>
+        <h1 className="font-display text-4xl font-semibold text-[#24150F]">Order Tracking</h1>
+        <p className="text-sm text-[#382318]/80 leading-relaxed">
+          Online order tracking is not available during the public catalogue launch. If you have an existing showroom order, please contact our team directly with your receipt or order reference.
+        </p>
+        <a href="tel:01721700847" className="inline-flex px-6 py-3 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider">Call 01721700847</a>
       </div>
     );
   }
-
   if (route.name === 'faq') {
     const faqs = [
       {
