@@ -46,7 +46,6 @@ import {
   loadCustomerProfileFromFirestore,
   loadWishlistFromFirestore,
   saveCustomerProfileToFirestore,
-  saveOrderToFirestore,
   saveVerifiedReviewToFirestore,
   saveWishlistToFirestore,
   subscribeCustomerOrdersFromFirestore,
@@ -345,7 +344,7 @@ function StorefrontApp() {
     [firebaseUser, showToast]
   );
 
-  const handlePlaceOrder = async (payload: {
+  const handlePlaceOrder = async (_payload: {
     customerName: string;
     phone: string;
     email?: string;
@@ -356,40 +355,10 @@ function StorefrontApp() {
     deliveryOption: DeliveryOption;
     paymentMethod: PaymentMethod;
   }): Promise<OrderRecord> => {
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(customerToken ? { Authorization: `Bearer ${customerToken}` } : {}),
-      },
-      body: JSON.stringify({
-        ...payload,
-        couponCode: appliedCoupon?.code,
-        items: cart,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || 'Could not place order.');
-    }
-
-    const createdOrder = data.order as OrderRecord;
-    setCustomerOrders((prev) => [createdOrder, ...prev.filter((o) => o.id !== createdOrder.id)]);
-
-    if (firebaseUser) {
-      try {
-        await saveOrderToFirestore(firebaseUser.uid, createdOrder);
-      } catch (err) {
-        console.error('Firestore order sync failed:', err);
-      }
-    }
-
-    setCart([]);
-    setAppliedCoupon(null);
-    await refreshStorefront();
-    showToast(`Order ${createdOrder.id} confirmed!`);
-    return createdOrder;
+    // Fail closed until a trusted order-processing backend is implemented and verified.
+    throw new Error(
+      'Online ordering is temporarily unavailable. Please contact the Unity Leather showroom to confirm product availability.'
+    );
   };
 
   const handleCustomerLogin = async (identifier: string, password: string) => {
