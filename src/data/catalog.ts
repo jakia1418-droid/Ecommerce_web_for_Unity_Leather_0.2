@@ -647,7 +647,7 @@ export const INITIAL_COUPONS: Coupon[] = [
 
 export const INITIAL_SETTINGS: StoreSettings = {
   announcementText:
-    'Cash on Delivery across Bangladesh · Visit Barishal Showroom: 5th Floor, Nahar Market, Town Hall · Hotline: 01721700847',
+    'Unity Leather Catalogue Showcase · Confirm current styles, prices and availability with our Barishal showroom · 01721700847',
   announcementEnabled: true,
   heroHeadline: 'Crafted for Every Step.',
   heroSubheadline:
@@ -677,7 +677,7 @@ export const INITIAL_HOMEPAGE_SECTIONS: HomepageSectionConfig[] = [
   { id: 'casual-shoes', title: 'Casual Shoes', subtitle: 'Everyday smart-casual leather derbies', enabled: true },
   { id: 'boots', title: 'Boots', subtitle: 'Structured leather Chelsea boots', enabled: true },
   { id: 'slippers-other', title: 'Slippers & Other Footwear', subtitle: 'Leather slides and seasonal specialty footwear', enabled: true },
-  { id: 'promotional-offers', title: 'Promotional Offers', subtitle: 'Current storewide offers & nationwide Cash on Delivery', enabled: true },
+  { id: 'promotional-offers', title: 'Promotional Offers', subtitle: 'Explore sample footwear styles and contact the showroom to confirm availability', enabled: true },
   { id: 'brand-info', title: 'About Unity Leather', subtitle: 'Own-brand & curated partner footwear from Barishal', enabled: true },
   { id: 'outlet-info', title: 'Outlet Location', subtitle: 'Visit our showroom at Nahar Market, Barishal', enabled: true },
   { id: 'contact-payment', title: 'Contact & Secure Payment', subtitle: 'Direct order desk & supported payment methods', enabled: true },
@@ -696,8 +696,8 @@ export const INITIAL_OFFERS: PromotionalOffer[] = [
   {
     id: 'offer-cod',
     kicker: 'Bangladesh Dispatch',
-    title: 'Cash on Delivery Across 64 Districts',
-    description: 'Free showroom pickup at 5th Floor, Nahar Market, Town Hall, Barishal or home courier nationwide.',
+    title: 'Visit the Unity Leather Showroom',
+    description: 'Explore our sample footwear catalogue, then contact the Barishal showroom to confirm current products, prices, sizes, and purchase options.',
     ctaLabel: 'Explore Loafers',
     targetCategory: 'loafers',
     active: true,
