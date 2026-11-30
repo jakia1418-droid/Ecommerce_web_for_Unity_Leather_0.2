@@ -84,11 +84,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                 {formatBdt(product.priceBdt)}
               </span>
               <span className="text-[10px] uppercase tracking-wide text-[#8A6A3D]">Sample price</span>
-              {product.originalPriceBdt && product.originalPriceBdt > product.priceBdt && (
-                <span className="text-sm text-[#382318]/55 line-through">
-                  {formatBdt(product.originalPriceBdt)}
-                </span>
-              )}
+
             </div>
 
             <p className="mt-3 text-xs text-[#382318]/85 leading-relaxed">
