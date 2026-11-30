@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Heart, ShoppingBag, X } from 'lucide-react';
+import { ArrowRight, Heart, X } from 'lucide-react';
 import type { Product, ProductColor } from '../types';
 import { formatBdt } from '../data/catalog';
 import { SafeImage } from './SafeImage';
@@ -8,7 +8,6 @@ interface QuickViewModalProps {
   product: Product | null;
   isWishlisted: boolean;
   onClose: () => void;
-  onAddToCart: (product: Product, size: number, color: ProductColor, quantity: number) => void;
   onToggleWishlist: (productId: string) => void;
   onViewFullDetails: (productId: string) => void;
 }
@@ -17,7 +16,6 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
   product,
   isWishlisted,
   onClose,
-  onAddToCart,
   onToggleWishlist,
   onViewFullDetails,
 }) => {
@@ -85,6 +83,7 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
               <span className="text-xl font-bold text-[#24150F]">
                 {formatBdt(product.priceBdt)}
               </span>
+              <span className="text-[10px] uppercase tracking-wide text-[#8A6A3D]">Sample price</span>
               {product.originalPriceBdt && product.originalPriceBdt > product.priceBdt && (
                 <span className="text-sm text-[#382318]/55 line-through">
                   {formatBdt(product.originalPriceBdt)}
@@ -149,13 +148,12 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onAddToCart(product, selectedSize, activeColor, 1);
                   onClose();
+                  onViewFullDetails(product.id);
                 }}
-                className="flex-1 py-3 px-4 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318] transition-colors inline-flex items-center justify-center gap-2"
+                className="flex-1 py-3 px-4 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318] transition-colors"
               >
-                <ShoppingBag className="w-4 h-4 text-[#B58A4A]" />
-                <span>Add to Cart</span>
+                View Product Details
               </button>
               <button
                 type="button"
