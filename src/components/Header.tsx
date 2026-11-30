@@ -383,20 +383,6 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   Showroom & Contact
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick({ name: 'account', tab: 'wishlist' })}
-                  className="block w-full text-left py-1.5"
-                >
-                  Wishlist ({wishlistCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick({ name: 'admin', tab: 'overview' })}
-                  className="block w-full text-left py-1.5 font-semibold text-[#24150F]"
-                >
-                  Admin Console
-                </button>
               </div>
             </div>
 
@@ -407,13 +393,6 @@ export const Header: React.FC<HeaderProps> = ({
               <p className="text-xs text-[#E9DFD1] leading-relaxed">
                 {BUSINESS_INFO.shortAddress} · {settings.storePhone}
               </p>
-              <button
-                type="button"
-                onClick={() => handleNavClick({ name: 'auth', mode: 'login' })}
-                className="mt-2 w-full py-2 bg-[#B58A4A] text-[#24150F] text-xs font-semibold uppercase tracking-wider"
-              >
-                {isAuthenticated ? 'My Account' : 'Sign In / Register'}
-              </button>
             </div>
           </div>
         </div>
