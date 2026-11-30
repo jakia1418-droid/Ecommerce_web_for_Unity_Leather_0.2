@@ -196,15 +196,7 @@ export const Footer: React.FC<FooterProps> = ({
                 Brand Guidelines
               </button>
             </li>
-            <li className="pt-2">
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'admin', tab: 'overview' })}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#B58A4A]/50 text-xs font-semibold uppercase tracking-wider text-[#B58A4A] hover:bg-[#B58A4A] hover:text-[#24150F] transition-colors"
-              >
-                Admin Console
-              </button>
-            </li>
+
           </ul>
         </div>
       </div>
