@@ -1,0 +1,113 @@
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { readFile } from 'node:fs/promises';
+
+const PROJECT_ID = 'unity-leather-rules-test';
+let testEnv: RulesTestEnvironment;
+
+beforeAll(async () => {
+  const rules = await readFile('DRAFT_firestore.rules', 'utf8');
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { rules, host: '127.0.0.1', port: 8080 },
+  });
+});
+
+afterAll(async () => { await testEnv.cleanup(); });
+beforeEach(async () => { await testEnv.clearFirestore(); });
+
+const verified = (uid: string, email = `${uid}@example.com`) =>
+  testEnv.authenticatedContext(uid, { email, email_verified: true }).firestore();
+const unverified = (uid: string) =>
+  testEnv.authenticatedContext(uid, { email: `${uid}@example.com`, email_verified: false }).firestore();
+
+describe('Unity Leather draft Firestore rules', () => {
+  it('denies unauthenticated access to private profiles', async () => {
+    await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'users/userA')));
+  });
+
+  it('denies cross-user profile reads', async () => {
+    await assertFails(getDoc(doc(verified('userB'), 'users/userA')));
+  });
+
+  it('allows a verified user to create only their own correctly bound profile', async () => {
+    const db = verified('userA');
+    await assertSucceeds(setDoc(doc(db, 'users/userA'), {
+      uid: 'userA', name: 'User A', email: 'userA@example.com', district: 'Barishal',
+      savedAddresses: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+  });
+
+  it('denies an unverified user profile creation', async () => {
+    const db = unverified('userA');
+    await assertFails(setDoc(doc(db, 'users/userA'), {
+      uid: 'userA', name: 'User A', email: 'userA@example.com', district: 'Barishal',
+      savedAddresses: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+  });
+
+  it('denies UID spoofing during profile creation', async () => {
+    const db = verified('userA');
+    await assertFails(setDoc(doc(db, 'users/userB'), {
+      uid: 'userB', name: 'Spoof', email: 'userA@example.com', district: 'Dhaka',
+      savedAddresses: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+  });
+
+  it('allows a verified user to create their own bounded wishlist', async () => {
+    await assertSucceeds(setDoc(doc(verified('userA'), 'wishlists/userA'), {
+      userId: 'userA', productIds: ['shoe-1'], updatedAt: serverTimestamp(),
+    }));
+  });
+
+  it('denies cross-user wishlist access', async () => {
+    await assertFails(getDoc(doc(verified('userB'), 'wishlists/userA')));
+  });
+
+  it('denies all client-side order creation', async () => {
+    await assertFails(setDoc(doc(verified('userA'), 'orders/order-1'), {
+      id: 'order-1', userId: 'userA', status: 'Pending Verification',
+    }));
+  });
+
+  it('denies client-submitted reviews even when verified is claimed', async () => {
+    await assertFails(setDoc(doc(verified('userA'), 'reviews/review-1'), {
+      id: 'review-1', userId: 'userA', orderId: 'order-1',
+      verified: true, published: false,
+    }));
+  });
+
+  it('denies reads of unpublished and sample products', async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'products/draft'), {
+        isPublished: false, isSampleListing: false,
+      });
+      await setDoc(doc(context.firestore(), 'products/sample'), {
+        isPublished: true, isSampleListing: true,
+      });
+    });
+    const db = verified('customer');
+    await assertFails(getDoc(doc(db, 'products/draft')));
+    await assertFails(getDoc(doc(db, 'products/sample')));
+  });
+
+  it('allows public reads of published non-sample products', async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'products/live'), {
+        isPublished: true, isSampleListing: false,
+      });
+    });
+    await assertSucceeds(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'products/live')));
+  });
+
+  it('denies all client writes to admin membership documents', async () => {
+    await assertFails(setDoc(doc(verified('userA'), 'admins/userA'), {
+      active: true, email: 'userA@example.com',
+    }));
+  });
+
+  it('denies access to unreviewed collections by default', async () => {
+    await assertFails(getDoc(doc(verified('userA'), 'storeSettings/public')));
+  });
+});
