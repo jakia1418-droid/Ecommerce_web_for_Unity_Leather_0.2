@@ -145,7 +145,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
       maxPrice: 7000,
       size: null,
       color: null,
-      onlyDiscounted: false,
       onlyConfirmable: false,
     };
     setDraftFilters(reset);
