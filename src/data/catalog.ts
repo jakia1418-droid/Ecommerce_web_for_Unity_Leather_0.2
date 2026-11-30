@@ -670,7 +670,7 @@ export const INITIAL_VERIFIED_REVIEWS: VerifiedReview[] = [];
 export const INITIAL_HOMEPAGE_SECTIONS: HomepageSectionConfig[] = [
   { id: 'featured-categories', title: 'Featured Categories', subtitle: 'Explore Unity Leather footwear collections', enabled: true },
   { id: 'latest-collections', title: 'Latest Collections', subtitle: 'Newly added sample styles from Unity Leather', enabled: true },
-  { id: 'top-selling', title: 'Top Selling', subtitle: 'Popular men’s formal, loafer, and daily footwear', enabled: true },
+  { id: 'top-selling', title: 'Popular Styles', subtitle: 'Sample footwear styles from the Unity Leather showcase', enabled: true },
   { id: 'sandal', title: 'Sandals', subtitle: 'Genuine leather sandals for warm-weather comfort', enabled: true },
   { id: 'loafer-tassel', title: 'Tassel & Penny Loafers', subtitle: 'Refined slip-on loafers and grain tassel styles', enabled: true },
   { id: 'formal-shoes', title: 'Formal Shoes', subtitle: 'Cap-toe oxfords and dress silhouettes', enabled: true },
@@ -680,15 +680,15 @@ export const INITIAL_HOMEPAGE_SECTIONS: HomepageSectionConfig[] = [
   { id: 'promotional-offers', title: 'Promotional Offers', subtitle: 'Explore sample footwear styles and contact the showroom to confirm availability', enabled: true },
   { id: 'brand-info', title: 'About Unity Leather', subtitle: 'Own-brand & curated partner footwear from Barishal', enabled: true },
   { id: 'outlet-info', title: 'Outlet Location', subtitle: 'Visit our showroom at Nahar Market, Barishal', enabled: true },
-  { id: 'contact-payment', title: 'Contact & Secure Payment', subtitle: 'Direct order desk & supported payment methods', enabled: true },
+  { id: 'contact-payment', title: 'Contact the Showroom', subtitle: 'Confirm current product details directly with our Barishal team', enabled: true },
 ];
 
 export const INITIAL_OFFERS: PromotionalOffer[] = [
   {
     id: 'offer-formal',
-    kicker: 'Seasonal Offer',
-    title: 'Formal & Loafer Value Selection',
-    description: 'Sample seasonal pricing on selected Unity Leather dress shoes and loafers. Verify sizing at 01721700847.',
+    kicker: 'Collection Showcase',
+    title: 'Explore Formal & Loafer Styles',
+    description: 'Browse sample formal shoe and loafer styles. Contact 01721700847 to confirm current products, prices, and sizes.',
     ctaLabel: 'Shop Formal Shoes',
     targetCategory: 'formal-shoes',
     active: true,
