@@ -493,8 +493,6 @@ function StorefrontApp() {
       ? products.find((p) => p.id === route.productId) || products[0]
       : null;
 
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-
   return (
     <MapsProvider serverApiKey={mapsApiKey}>
       <div className="min-h-screen flex flex-col bg-[#F7F3EC] text-[#252321]">
@@ -519,11 +517,7 @@ function StorefrontApp() {
         <Header
           currentRoute={route}
           settings={settings}
-          cartCount={cartCount}
-          wishlistCount={wishlistIds.length}
-          isAuthenticated={isAuthenticated}
           onNavigate={navigate}
-          onOpenCart={() => setCartDrawerOpen(true)}
         />
 
         <main className="flex-1">
