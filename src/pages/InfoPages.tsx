@@ -52,8 +52,7 @@ export const InfoPages: React.FC<InfoPageProps> = ({
               {settings.brandStorySummary}
             </p>
             <p className="text-sm text-[#382318]/85 leading-relaxed">
-              Located at {settings.storeAddress}, Unity Leather serves customers both in person and
-              across all 64 districts of Bangladesh with Cash on Delivery and transparent sizing support.
+              Located at {settings.storeAddress}, Unity Leather welcomes customers to explore this public catalogue and contact the Barishal showroom to confirm current products, pricing, sizing, and availability.
             </p>
             <div className="pt-2 flex flex-wrap gap-3">
               <button
@@ -245,20 +244,20 @@ export const InfoPages: React.FC<InfoPageProps> = ({
   if (route.name === 'faq') {
     const faqs = [
       {
-        q: 'Does Unity Leather deliver across all 64 districts of Bangladesh?',
-        a: `Yes. Barishal City Home Delivery is ${formatBdt(settings.barishalDeliveryFee)}, nationwide courier is ${formatBdt(settings.nationwideDeliveryFee)}, and showroom pickup at Nahar Market is free. Orders above ${formatBdt(settings.freeDeliveryThreshold)} qualify for free delivery.`,
+        q: 'Can I order directly from this website?',
+        a: 'Not yet. This public catalogue is a showcase only. Online checkout, payment, and order submission are currently disabled. Please contact the showroom directly to discuss a purchase.',
       },
       {
-        q: 'Can I pay Cash on Delivery (COD)?',
-        a: 'Yes, Cash on Delivery is available across Bangladesh alongside bKash, Nagad, and Card / SSLCommerz where enabled.',
+        q: 'Are the displayed prices and sizes confirmed?',
+        a: 'No. Product entries and prices are sample catalogue references. Please call or message the showroom to confirm current products, exact prices, available EU sizes, and stock.',
       },
       {
-        q: 'How do I confirm my EU shoe size before ordering?',
-        a: `Check our Men's Size Guide (EU 39–45) on any product page or call our showroom team at ${settings.storePhone} for foot-length fit confirmation.`,
+        q: 'How do I confirm my EU shoe size?',
+        a: `Contact our showroom team at ${settings.storePhone} for sizing guidance before visiting or purchasing.`,
       },
       {
-        q: 'What is your size exchange policy?',
-        a: 'Unworn footwear in original packaging can be exchanged for a different size within 7 days of delivery at our Barishal showroom or via courier.',
+        q: 'Where is the Unity Leather showroom?',
+        a: `Visit us at ${settings.storeAddress} during ${settings.storeHours}.`,
       },
     ];
     return (
