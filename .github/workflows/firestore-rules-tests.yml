@@ -6,7 +6,7 @@ on:
       - phase-2-security-implementation
   pull_request:
     branches:
-      - phase-2-security-implementation
+      - main
   workflow_dispatch:
 
 permissions:
