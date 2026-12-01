@@ -46,8 +46,26 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
       allow update: if verifiedUser() && owner(userId)
+        && request.resource.data.keys().hasAll([
+          'uid', 'name', 'email', 'phone', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
         && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == request.auth.token.email
         && request.resource.data.email == resource.data.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 30
+        && request.resource.data.district is string
+        && request.resource.data.district.size() >= 2
+        && request.resource.data.district.size() <= 80
+        && request.resource.data.savedAddresses is list
+        && request.resource.data.savedAddresses.size() <= 10
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys()
