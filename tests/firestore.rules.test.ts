@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { readFile } from 'node:fs/promises';
 
 const PROJECT_ID = 'demo-unity-leather';
@@ -53,6 +53,52 @@ describe('Unity Leather draft Firestore rules', () => {
       uid: 'userB', name: 'Spoof', email: 'userA@example.com', district: 'Dhaka',
       savedAddresses: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     }));
+  });
+
+  const seedProfile = async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'users/userA'), {
+        uid: 'userA', name: 'User A', email: 'userA@example.com', phone: '',
+        district: 'Barishal', savedAddresses: [], createdAt: 'original-created',
+        updatedAt: 'original-updated',
+      });
+    });
+    return doc(verified('userA'), 'users/userA');
+  };
+
+  it('allows a verified owner to update valid profile fields', async () => {
+    const ref = await seedProfile();
+    await assertSucceeds(updateDoc(ref, {
+      name: 'Updated User', phone: '01712345678', district: 'Dhaka',
+      savedAddresses: ['Home'], updatedAt: serverTimestamp(),
+    }));
+  });
+
+  it('denies profile updates with a non-string or oversized name', async () => {
+    const ref = await seedProfile();
+    await assertFails(updateDoc(ref, { name: 42, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { name: 'N'.repeat(121), updatedAt: serverTimestamp() }));
+  });
+
+  it('denies profile updates with invalid phone or district values', async () => {
+    const ref = await seedProfile();
+    await assertFails(updateDoc(ref, { phone: '1'.repeat(31), updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { district: 42, updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { district: 'X', updatedAt: serverTimestamp() }));
+  });
+
+  it('denies profile updates with more than ten saved addresses', async () => {
+    const ref = await seedProfile();
+    await assertFails(updateDoc(ref, {
+      savedAddresses: Array.from({ length: 11 }, (_, index) => `Address ${index}`),
+      updatedAt: serverTimestamp(),
+    }));
+  });
+
+  it('denies profile updates that change immutable identity fields', async () => {
+    const ref = await seedProfile();
+    await assertFails(updateDoc(ref, { uid: 'another-user', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { email: 'other@example.com', updatedAt: serverTimestamp() }));
   });
 
   it('allows a verified user to create their own bounded wishlist', async () => {
