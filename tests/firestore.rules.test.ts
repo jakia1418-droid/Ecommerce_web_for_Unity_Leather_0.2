@@ -3,7 +3,7 @@ import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestE
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { readFile } from 'node:fs/promises';
 
-const PROJECT_ID = 'unity-leather-rules-test';
+const PROJECT_ID = 'demo-unity-leather';
 let testEnv: RulesTestEnvironment;
 
 beforeAll(async () => {
