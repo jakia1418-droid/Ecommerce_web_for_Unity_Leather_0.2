@@ -46,9 +46,7 @@ import {
   loadCustomerProfileFromFirestore,
   loadWishlistFromFirestore,
   saveCustomerProfileToFirestore,
-  saveVerifiedReviewToFirestore,
   saveWishlistToFirestore,
-  subscribeCustomerOrdersFromFirestore,
 } from './services/firestoreSync';
 
 const STORAGE_CART_KEY = 'ul_cart_v2';
@@ -111,7 +109,6 @@ function StorefrontApp() {
     () => localStorage.getItem(STORAGE_CUSTOMER_TOKEN_KEY) || ''
   );
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
   const [profile, setProfile] = useState<CustomerProfile>(GUEST_PROFILE);
   const [customerOrders, setCustomerOrders] = useState<OrderRecord[]>([]);
 
@@ -196,7 +193,6 @@ function StorefrontApp() {
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
-      setFirebaseAuthReady(true);
       if (!user) return;
 
       try {
@@ -228,25 +224,7 @@ function StorefrontApp() {
     return () => unsubAuth();
   }, []);
 
-  // Subscribe to real-time orders only when Firebase Auth is ready and signed in
-  useEffect(() => {
-    if (!firebaseAuthReady || !firebaseUser) return;
-    const unsubOrders = subscribeCustomerOrdersFromFirestore(
-      firebaseUser.uid,
-      (orders) => {
-        setCustomerOrders((prev) => {
-          const merged = new Map<string, OrderRecord>();
-          for (const o of prev) merged.set(o.id, o);
-          for (const o of orders) merged.set(o.id, o);
-          return Array.from(merged.values());
-        });
-      },
-      (err) => {
-        console.error('Firestore orders subscription error:', err);
-      }
-    );
-    return () => unsubOrders();
-  }, [firebaseAuthReady, firebaseUser]);
+  // Order history stays unavailable until a trusted order-processing backend exists.
 
   const navigate = useCallback((nextRoute: AppRoute) => {
     setRoute(nextRoute);
@@ -452,29 +430,23 @@ function StorefrontApp() {
     rating: number;
     comment: string;
   }) => {
-    if (customerToken) {
-      const res = await fetch('/api/account/reviews', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${customerToken}`,
-        },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Unable to submit review.');
-      }
+    if (!customerToken) {
+      throw new Error(
+        'Review submission is not available yet. Please contact the Unity Leather showroom.'
+      );
     }
-    if (firebaseUser) {
-      await saveVerifiedReviewToFirestore(firebaseUser.uid, {
-        orderId: payload.orderId,
-        customerName: profile.name || firebaseUser.displayName || 'Customer',
-        district: profile.district || 'Barishal',
-        productName: payload.productName,
-        rating: payload.rating,
-        comment: payload.comment,
-      });
+
+    const res = await fetch('/api/account/reviews', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${customerToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Unable to submit review.');
     }
     showToast('Review submitted for showroom moderation.');
   };
