@@ -1,7 +1,4 @@
 {
-  "firestore": {
-    "rules": "DRAFT_firestore.rules"
-  },
   "hosting": {
     "public": "dist",
     "ignore": [
