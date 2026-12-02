@@ -667,7 +667,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             </div>
             <div className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-[#B58A4A] font-semibold">
               <Lock className="w-3.5 h-3.5" />
-              <span>{bootstrapped ? 'Admin Sign In' : 'Initialize Admin Account'}</span>
+              <span>'Admin Sign In'</span>
             </div>
             <h1 className="font-display text-3xl font-semibold text-[#24150F]">
               Unity Leather Admin Console
@@ -1817,7 +1817,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                                   onClick={async () => {
                                     const res = await fetch(`/api/admin/products/${p.id}`, {
                                       method: 'DELETE',
-                                      headers: { Authorization: `Bearer ${adminToken}` },
+                                      headers: adminHeaders(),
                                     });
                                     const data = await res.json();
                                     if (res.ok && Array.isArray(data.products)) {
@@ -1955,7 +1955,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                             headers: adminHeaders(),
                             body: JSON.stringify({ status: e.target.value }),
                           });
-                          await loadAdminData();
+                          await onRefreshStorefront();
                           setStatusMsg(`Order ${ord.id} status updated.`);
                         }}
                         className="bg-[#F7F3EC] border border-[#E9DFD1] px-2.5 py-1.5 text-xs"
