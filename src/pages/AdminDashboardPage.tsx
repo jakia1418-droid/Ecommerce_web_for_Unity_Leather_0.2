@@ -667,7 +667,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             </div>
             <div className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-[#B58A4A] font-semibold">
               <Lock className="w-3.5 h-3.5" />
-              <span>'Admin Sign In'</span>
+              <span>Admin Sign In</span>
             </div>
             <h1 className="font-display text-3xl font-semibold text-[#24150F]">
               Unity Leather Admin Console
