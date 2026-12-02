@@ -11,7 +11,6 @@ import type { AppRoute, StoreSettings } from '../types';
 import {
   FUTURE_CATEGORIES_ROADMAP,
   STORE_IMAGES,
-  formatBdt,
 } from '../data/catalog';
 import { SafeImage } from '../components/SafeImage';
 import { UnityLogo } from '../components/UnityLogo';
@@ -112,11 +111,10 @@ export const InfoPages: React.FC<InfoPageProps> = ({
             <UnityLogo variant="crest" />
             <div>
               <h1 className="font-display text-3xl font-semibold text-white">
-                Barishal Showroom & Order Desk
+                Barishal Showroom & Customer Enquiries
               </h1>
               <p className="mt-2 text-xs sm:text-sm text-[#E9DFD1]/80 leading-relaxed">
-                Visit us in person to inspect leather grain and confirm EU sizing, or contact our
-                customer care desk directly.
+                Visit the showroom or contact our team to ask about the products shown in this catalogue. Please confirm material details, sizing, pricing, and availability directly.
               </p>
             </div>
             <div className="space-y-4 text-sm text-[#E9DFD1]">
@@ -335,36 +333,38 @@ export const InfoPages: React.FC<InfoPageProps> = ({
   }
 
   // Policy pages: delivery-policy, return-policy, privacy-policy, terms
+  // The public catalogue does not currently provide online ordering, delivery booking, or payment.
   const policyMeta: Record<string, { title: string; body: string[] }> = {
     'delivery-policy': {
-      title: 'Nationwide Delivery Policy',
+      title: 'Delivery Information',
       body: [
-        `Showroom Pickup: Collect orders free of charge from ${settings.storeAddress} during ${settings.storeHours}.`,
-        `Barishal City Home Delivery: Flat fee of ${formatBdt(settings.barishalDeliveryFee)} (1–2 business days).`,
-        `Nationwide Bangladesh Courier: Flat fee of ${formatBdt(settings.nationwideDeliveryFee)} across all 64 districts (2–4 business days).`,
-        `Free Delivery: Orders of ${formatBdt(settings.freeDeliveryThreshold)} or above qualify for complimentary nationwide shipping.`,
+        'This website is a public product catalogue only. It does not accept orders or arrange delivery.',
+        'Delivery availability, courier options, fees, coverage areas, and estimated timelines have not been confirmed on this website.',
+        'Please contact the showroom directly to discuss any delivery arrangements before making a purchase. Do not treat sample fees or delivery examples elsewhere as a confirmed offer.',
       ],
     },
     'return-policy': {
-      title: 'Size Exchange & Return Policy',
+      title: 'Exchange & Return Information',
       body: [
-        'Unity Leather offers a 7-day size exchange window on unworn footwear with original box and receipt.',
-        'Please try shoes indoors on a clean surface before outdoor wear so soles remain unmarked.',
-        `To initiate an exchange, visit our Nahar Market showroom or call ${settings.storePhone} with your Order ID.`,
+        'This public catalogue does not process purchases, returns, or exchanges.',
+        'Exchange and return eligibility, time limits, product condition requirements, and any applicable charges must be confirmed directly with the showroom before purchase.',
+        `For questions about an existing showroom purchase, contact ${settings.storePhone} and keep your receipt or order reference available.`,
       ],
     },
     'privacy-policy': {
-      title: 'Privacy Policy',
+      title: 'Privacy Notice',
       body: [
-        'Unity Leather collects only the customer name, phone number, delivery address, and optional email needed to fulfill and verify footwear orders.',
-        'Customer profiles, saved addresses, and order records are isolated to the authenticated account owner and authorized store administrators.',
+        'This website is a public catalogue. Online checkout, payment, and order submission are disabled.',
+        'If you use account or profile features, information you submit may be processed by the application services configured for those features. If you contact the showroom by phone, Facebook, or WhatsApp, the information you choose to share is handled through the service you use.',
+        'Do not send passwords, payment card details, banking credentials, or one-time verification codes through catalogue forms or social messaging. Contact the showroom if you have questions about information you have shared.',
       ],
     },
     terms: {
-      title: 'Terms of Service',
+      title: 'Catalogue Terms',
       body: [
-        'All prices are listed in Bangladeshi Taka (BDT). Sample catalog listings indicate availability pending showroom verification.',
-        'Orders placed via Cash on Delivery are confirmed by phone prior to courier dispatch.',
+        'Product entries, images, descriptions, prices, sizes, materials, and availability shown in this catalogue are illustrative references and may not reflect current showroom stock or final specifications.',
+        'Contact the showroom to verify all product details and any purchase conditions before making a decision. Display on this website does not confirm stock, reserve an item, or create an order.',
+        'Online checkout, payment, and order submission are not available through this website. Any purchase, delivery, exchange, or return arrangements must be discussed directly with the showroom.',
       ],
     },
   };
