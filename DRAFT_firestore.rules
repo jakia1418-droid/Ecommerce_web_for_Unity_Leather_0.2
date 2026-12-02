@@ -1,0 +1,128 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function verifiedUser() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+    function validId(value) {
+      return value is string && value.size() > 0 && value.size() <= 128
+        && value.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function activeAdmin() {
+      return verifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Admin membership is provisioned out-of-band. Clients cannot grant roles.
+    match /admins/{adminId} {
+      allow get: if signedIn() && (owner(adminId) || activeAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Customer profiles: owner only; email/UID are bound to Auth identity.
+    match /users/{userId} {
+      allow get: if validId(userId) && (owner(userId) || activeAdmin());
+      allow list: if activeAdmin();
+      allow create: if verifiedUser() && owner(userId)
+        && request.resource.data.keys().hasAll([
+          'uid', 'name', 'email', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.district is string
+        && request.resource.data.district.size() >= 2
+        && request.resource.data.district.size() <= 80
+        && request.resource.data.savedAddresses is list
+        && request.resource.data.savedAddresses.size() <= 10
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if verifiedUser() && owner(userId)
+        && request.resource.data.keys().hasAll([
+          'uid', 'name', 'email', 'phone', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 30
+        && request.resource.data.district is string
+        && request.resource.data.district.size() >= 2
+        && request.resource.data.district.size() <= 80
+        && request.resource.data.savedAddresses is list
+        && request.resource.data.savedAddresses.size() <= 10
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'phone', 'district', 'savedAddresses', 'updatedAt']);
+      allow delete: if activeAdmin();
+    }
+
+    // Wishlist is private and keyed by the authenticated UID.
+    match /wishlists/{userId} {
+      allow get: if validId(userId) && (owner(userId) || activeAdmin());
+      allow list: if false;
+      allow create: if verifiedUser() && owner(userId)
+        && request.resource.data.keys().hasOnly(['userId', 'productIds', 'updatedAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.productIds is list
+        && request.resource.data.productIds.size() <= 100
+        && request.resource.data.updatedAt == request.time;
+      allow update: if verifiedUser() && owner(userId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.productIds is list
+        && request.resource.data.productIds.size() <= 100
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['productIds', 'updatedAt']);
+      allow delete: if owner(userId) || activeAdmin();
+    }
+
+    // Catalog reads are limited to explicitly published, non-sample products.
+    // No client-side catalog writes; admin publishing must use a trusted backend.
+    match /products/{productId} {
+      allow get, list: if resource.data.isPublished == true
+        && resource.data.isSampleListing == false;
+      allow create, update, delete: if false;
+    }
+
+    // Orders must not be client-created: pricing, stock, coupons and totals need
+    // trusted server validation. Checkout remains intentionally disabled.
+    match /orders/{orderId} {
+      allow get: if signedIn()
+        && (resource.data.userId == request.auth.uid || activeAdmin());
+      allow list: if activeAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Reviews are read-only to clients. Verification and publication require
+    // trusted order-eligibility checks and a trusted backend/admin workflow.
+    match /reviews/{reviewId} {
+      allow get, list: if resource.data.published == true
+        || (signedIn() && resource.data.userId == request.auth.uid)
+        || activeAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // All other collections and documents are denied unless explicitly added
+    // after schema review and emulator tests.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

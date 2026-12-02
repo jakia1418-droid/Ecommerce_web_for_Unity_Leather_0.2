@@ -1,0 +1,50 @@
+name: Firestore Rules Tests
+
+on:
+  push:
+    branches:
+      - phase-2-security-implementation
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-leather-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  firestore-rules:
+    name: Run Firestore Emulator security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Set up Java for Firestore Emulator
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install project dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript validation
+        run: npm run lint
+
+      - name: Production frontend build
+        run: npm run build
+
+      - name: Run Firestore Rules tests in the Emulator
+        run: npx --yes firebase-tools emulators:exec --project demo-unity-leather --only firestore "npx vitest run tests/firestore.rules.test.ts"
