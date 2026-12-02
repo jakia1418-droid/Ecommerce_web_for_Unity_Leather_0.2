@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { doc, getDocFromServer } from 'firebase/firestore';
 import {
   BarChart3,
   Boxes,
@@ -52,6 +54,7 @@ import type {
   VerifiedReview,
 } from '../types';
 import { FUTURE_CATEGORIES_ROADMAP, formatBdt } from '../data/catalog';
+import { auth, db, signInWithGooglePopup, signOutFirebase } from '../lib/firebase';
 import { UnityLogo } from '../components/UnityLogo';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import {
@@ -164,12 +167,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [bootstrapped, setBootstrapped] = useState(true);
+  const [adminUser, setAdminUser] = useState<User | null>(null);
+  const [adminAuthBusy, setAdminAuthBusy] = useState(false);
   const [adminProducts, setAdminProducts] = useState<Product[]>(products);
   const [adminOrders, setAdminOrders] = useState<OrderRecord[]>(propOrders);
   const [adminCustomers, setAdminCustomers] = useState<CustomerProfile[]>([]);
-  const [adminEmail, setAdminEmail] = useState('admin@unityleather.bd');
-  const [adminPassword, setAdminPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [productError, setProductError] = useState('');
@@ -282,45 +284,80 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  const [adminToken, setAdminToken] = useState<string>(
-    () => sessionStorage.getItem('ul_admin_token') || ''
-  );
-
-  const adminHeaders = (tokenOverride?: string) => ({
+  // The legacy local-JSON admin session is not used by the static AI Studio deployment.
+  // Verify administrator access directly against the Firebase Auth identity and /admins/{uid}.
+  const adminHeaders = () => ({
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${tokenOverride ?? adminToken}`,
   });
 
-  const loadAdminData = async (tokenOverride?: string) => {
-    const tok = tokenOverride ?? adminToken;
-    try {
-      const statusRes = await fetch('/api/admin/auth-status', {
-        headers: tok ? { Authorization: `Bearer ${tok}` } : {},
-      });
-      const statusData = await statusRes.json();
-      setBootstrapped(Boolean(statusData.initialized));
-      setAuthenticated(Boolean(statusData.authenticated));
-      if (statusData.authenticated) {
-        const dashRes = await fetch('/api/admin/dashboard', {
-          headers: { Authorization: `Bearer ${tok}` },
-        });
-        if (dashRes.ok) {
-          const dash = await dashRes.json();
-          if (Array.isArray(dash.products)) setAdminProducts(dash.products);
-          setAdminOrders(dash.orders || []);
-          setAdminCustomers(dash.customers || []);
-        }
+  useEffect(() => {
+    sessionStorage.removeItem('ul_admin_token');
+    let mounted = true;
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!mounted) return;
+      setAuthChecked(false);
+
+      if (!user) {
+        setAdminUser(null);
+        setAuthenticated(false);
+        setAuthChecked(true);
+        return;
       }
-    } catch {
-      // Offline / dev fallback
+
+      try {
+        await user.reload();
+        const currentUser = auth.currentUser;
+        if (!currentUser || !currentUser.emailVerified) {
+          throw new Error('Use a Google account with a verified email address.');
+        }
+
+        const adminSnapshot = await getDocFromServer(doc(db, 'admins', currentUser.uid));
+        if (!adminSnapshot.exists() || adminSnapshot.data()?.active !== true) {
+          throw new Error('This Google account is not authorised as an active Unity Leather administrator.');
+        }
+
+        if (!mounted) return;
+        setAdminUser(currentUser);
+        setAuthenticated(true);
+        setAuthError('');
+      } catch (error) {
+        if (auth.currentUser) {
+          await signOutFirebase().catch(() => undefined);
+        }
+        if (!mounted) return;
+        setAdminUser(null);
+        setAuthenticated(false);
+        setAuthError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to verify administrator access. Check your connection and Firebase permissions.'
+        );
+      } finally {
+        if (mounted) setAuthChecked(true);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const handleAdminGoogleSignIn = async () => {
+    setAuthError('');
+    setAdminAuthBusy(true);
+    try {
+      await signInWithGooglePopup();
+      // onAuthStateChanged performs the server-backed administrator check.
+    } catch (error) {
+      setAuthError(
+        error instanceof Error ? error.message : 'Google sign-in was cancelled or failed.'
+      );
     } finally {
-      setAuthChecked(true);
+      setAdminAuthBusy(false);
     }
   };
-
-  useEffect(() => {
-    loadAdminData();
-  }, []);
 
   useEffect(() => {
     const unsubscribe = initGmailAuth(
@@ -643,61 +680,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             </div>
           )}
 
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setAuthError('');
-              const endpoint = bootstrapped ? '/api/admin/login' : '/api/admin/bootstrap';
-              const res = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: adminEmail.trim(), password: adminPassword }),
-              });
-              const data = await res.json();
-              if (!res.ok) {
-                setAuthError(data.error || 'Authentication failed');
-                return;
-              }
-              if (data.token) {
-                sessionStorage.setItem('ul_admin_token', data.token);
-                setAdminToken(data.token);
-                await loadAdminData(data.token);
-              }
-            }}
-            className="space-y-4"
-          >
-            <div>
-              <label className="block text-xs font-semibold uppercase text-[#24150F] mb-1">
-                Admin Email
-              </label>
-              <input
-                type="email"
-                required
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-                className="w-full bg-[#F7F3EC] border border-[#E9DFD1] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase text-[#24150F] mb-1">
-                Password {bootstrapped ? '' : '(min 6 chars)'}
-              </label>
-              <input
-                type="password"
-                required
-                minLength={bootstrapped ? 1 : 6}
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                className="w-full bg-[#F7F3EC] border border-[#E9DFD1] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full py-3 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318]"
-            >
-              {bootstrapped ? 'Unlock Console' : 'Create Admin & Unlock'}
-            </button>
-          </form>
+          <div className="space-y-3">
+            <p className="text-sm leading-6 text-[#6B5A4D] text-center">
+              Sign in with the Google account that has an active administrator record in Unity Leather.
+            </p>
+            <GoogleSignInButton
+              onClick={handleAdminGoogleSignIn}
+              disabled={adminAuthBusy}
+              label={adminAuthBusy ? 'Verifying Google account...' : 'Continue with Google'}
+            />
+          </div>
 
           <button
             type="button"
@@ -705,6 +697,53 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             className="w-full text-center text-xs text-[#382318] hover:underline"
           >
             Return to Storefront
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (authenticated) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-14">
+        <div className="bg-white border border-[#E9DFD1] p-7 sm:p-9 space-y-5">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#6B5A4D]">
+            <Check className="w-4 h-4 text-green-700" />
+            Administrator identity verified
+          </div>
+          <h1 className="font-display text-3xl font-semibold text-[#24150F]">
+            Unity Leather Admin Console
+          </h1>
+          <p className="text-sm text-[#6B5A4D]">
+            Signed in as <strong>{adminUser?.email || 'verified Google account'}</strong>.
+            Your Firebase account is verified and its administrator record is active.
+          </p>
+          <div className="border border-[#E9DFD1] bg-[#F7F3EC] p-4 space-y-2">
+            <p className="text-sm font-semibold text-[#24150F]">Store management is not connected yet</p>
+            <p className="text-sm leading-6 text-[#6B5A4D]">
+              This published AI Studio site is a static storefront. Product editing, inventory,
+              orders, coupons and store settings still depend on the Express admin API, which is
+              not part of this deployment. Those controls are intentionally unavailable here.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'home' })}
+            className="w-full py-3 border border-[#24150F] text-xs font-semibold uppercase tracking-wider"
+          >
+            Return to Storefront
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              await signOutFirebase();
+              setAdminUser(null);
+              setAuthenticated(false);
+            }}
+            className="w-full py-3 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider"
+          >
+            <LogOut className="w-3.5 h-3.5 inline mr-2" />
+            Sign out
           </button>
         </div>
       </div>
@@ -739,9 +778,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           <button
             type="button"
             onClick={async () => {
-              await fetch('/api/admin/logout', { method: 'POST', headers: adminHeaders() });
-              sessionStorage.removeItem('ul_admin_token');
-              setAdminToken('');
+              await signOutFirebase();
+              setAdminUser(null);
               setAuthenticated(false);
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider"
