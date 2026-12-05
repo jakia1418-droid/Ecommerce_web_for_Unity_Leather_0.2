@@ -285,10 +285,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  useEffect(() => {
-    setAdminProducts(products);
-  }, [products]);
-
   // The legacy local-JSON admin session is not used by the static AI Studio deployment.
   // Verify administrator access directly against the Firebase Auth identity and /admins/{uid}.
   const adminHeaders = () => ({
@@ -1041,8 +1037,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         : `Added "${payload.name}" (${payload.isPublished ? 'Live on website' : 'Saved hidden'}).`
                     );
                     resetProductForm();
-                  } catch {
-                    setProductError('Network error while saving product.');
+                  } catch (error) {
+                    setProductError(error instanceof Error ? error.message : 'Could not save product to Firestore.');
                   } finally {
                     setSavingProduct(false);
                   }
@@ -1097,21 +1093,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         Upload your gathered PNG/JPG/WebP photos directly. First photo becomes the main card image.
                       </p>
                     </div>
-                    <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318]">
-                      <Upload className="w-3.5 h-3.5 text-[#B58A4A]" />
-                      <span>{uploadingImages ? 'Uploading...' : 'Upload Photos'}</span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        multiple
-                        disabled={uploadingImages}
-                        onChange={(e) => {
-                          handlePhotoFilesUpload(e.target.files);
-                          e.target.value = '';
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
+                    <span className="inline-flex items-center gap-2 px-4 py-2 border border-[#B58A4A] bg-white text-xs font-semibold text-[#382318]">
+                      Image file uploads will be enabled after Firebase Storage is configured. Use a secure image URL below for now.
+                    </span>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
@@ -1119,7 +1103,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="text"
                       value={imageUrlInput}
                       onChange={(e) => setImageUrlInput(e.target.value)}
-                      placeholder="Or paste an image URL (/uploads/... or https://...)"
+                      placeholder="Paste a public HTTPS image URL"
                       className="flex-1 min-w-[220px] bg-white border border-[#E9DFD1] px-3 py-2 text-xs"
                     />
                     <button
@@ -1127,8 +1111,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       onClick={() => {
                         const url = imageUrlInput.trim();
                         if (!url) return;
+                        if (!url.startsWith('https://')) {
+                          setProductError('Use a public HTTPS image URL. Local upload is not configured yet.');
+                          return;
+                        }
                         setProdImages((prev) => (prev.includes(url) ? prev : [...prev, url]));
                         setImageUrlInput('');
+                        setProductError('');
                       }}
                       className="px-4 py-2 border border-[#24150F] bg-white text-xs font-semibold text-[#24150F] hover:bg-[#E9DFD1]"
                     >
