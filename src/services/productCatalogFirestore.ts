@@ -29,7 +29,11 @@ function normalizeProduct(data: Record<string, unknown>, id: string): Product {
 
 /** Public catalogue query. Firestore rules only expose published product documents. */
 export async function loadPublishedProducts(): Promise<Product[]> {
-  const q = query(collection(db, PRODUCTS), where('isPublished', '==', true));
+  const q = query(
+    collection(db, PRODUCTS),
+    where('isPublished', '==', true),
+    where('isSampleListing', '==', false)
+  );
   const snapshot = await getDocs(q);
   return snapshot.docs.map((item) => normalizeProduct(item.data(), item.id));
 }
@@ -72,7 +76,9 @@ export async function setAllAdminProductsVisibility(
   samplesOnly = false
 ): Promise<Product[]> {
   const batch = writeBatch(db);
-  const changed = products.filter((product) => !samplesOnly || product.isSampleListing);
+  const changed = products.filter((product) =>
+    samplesOnly ? product.isSampleListing : (!isPublished || !product.isSampleListing)
+  );
   for (const product of changed) {
     batch.set(doc(db, PRODUCTS, product.id), { isPublished }, { merge: true });
   }
