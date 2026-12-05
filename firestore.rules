@@ -172,7 +172,7 @@ service cloud.firestore {
     // Public visitors can read only published products; active admins manage the full catalogue.
     match /products/{productId} {
       allow get, list: if isValidId(productId)
-        && (isAdmin() || resource.data.isPublished == true);
+        && (isAdmin() || (resource.data.isPublished == true && resource.data.isSampleListing == false));
       allow create: if isAdmin() && isValidProduct(incoming(), productId);
       allow update: if isAdmin()
         && isValidProduct(incoming(), productId)
