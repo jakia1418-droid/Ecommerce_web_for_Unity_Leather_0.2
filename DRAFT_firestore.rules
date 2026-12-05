@@ -93,12 +93,54 @@ service cloud.firestore {
       allow delete: if owner(userId) || activeAdmin();
     }
 
-    // Catalog reads are limited to explicitly published, non-sample products.
-    // No client-side catalog writes; admin publishing must use a trusted backend.
+    function validProduct(data, productId) {
+      return data.keys().hasAll([
+          'id', 'sku', 'name', 'categoryId', 'categoryLabel', 'sourcingModel',
+          'priceBdt', 'isNewArrival', 'isBestSeller', 'isFeatured', 'isPublished',
+          'isSampleListing', 'stockStatus', 'images', 'colors', 'sizes',
+          'sizeStock', 'shortDescription', 'specifications'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sku', 'name', 'categoryId', 'categoryLabel', 'sourcingModel',
+          'priceBdt', 'originalPriceBdt', 'isNewArrival', 'isBestSeller',
+          'isFeatured', 'isPublished', 'isSampleListing', 'stockStatus',
+          'images', 'colors', 'sizes', 'sizeStock', 'shortDescription',
+          'specifications'
+        ])
+        && validId(data.id) && data.id == productId
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 64
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.categoryId in [
+          'formal-shoes', 'loafers', 'casual-shoes', 'chelsea-boots',
+          'tassel-loafers', 'leather-slippers', 'leather-sandals', 'other-footwear'
+        ]
+        && data.categoryLabel is string && data.categoryLabel.size() <= 80
+        && data.sourcingModel in ['Unity Leather Own-Brand', 'Curated Supplier Line']
+        && data.priceBdt is number && data.priceBdt > 0 && data.priceBdt <= 1000000
+        && (!('originalPriceBdt' in data) || data.originalPriceBdt == null
+          || (data.originalPriceBdt is number && data.originalPriceBdt > data.priceBdt))
+        && data.isNewArrival is bool && data.isBestSeller is bool
+        && data.isFeatured is bool && data.isPublished is bool
+        && data.isSampleListing is bool
+        && data.stockStatus is string && data.stockStatus.size() <= 80
+        && data.images is list && data.images.size() <= 10
+        && data.colors is list && data.colors.size() <= 20
+        && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 20
+        && data.sizeStock is map
+        && data.shortDescription is string && data.shortDescription.size() <= 2000
+        && data.specifications is list && data.specifications.size() <= 30;
+    }
+
+    // Public catalogue access is limited to published, non-sample products.
+    // Only verified active administrators can create, edit, publish or delete.
     match /products/{productId} {
-      allow get, list: if resource.data.isPublished == true
-        && resource.data.isSampleListing == false;
-      allow create, update, delete: if false;
+      allow get, list: if (resource.data.isPublished == true
+        && resource.data.isSampleListing == false) || activeAdmin();
+      allow create: if activeAdmin() && validProduct(request.resource.data, productId);
+      allow update: if activeAdmin()
+        && validProduct(request.resource.data, productId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if activeAdmin() && validId(productId);
     }
 
     // Orders must not be client-created: pricing, stock, coupons and totals need
