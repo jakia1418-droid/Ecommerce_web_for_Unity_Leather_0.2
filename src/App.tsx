@@ -148,7 +148,7 @@ function StorefrontApp() {
   const refreshStorefront = useCallback(async () => {
     try {
       const remoteProducts = await loadPublishedProducts();
-      if (remoteProducts.length > 0) setProducts(remoteProducts);
+      setProducts(remoteProducts);
     } catch (error) {
       console.error('Published Firestore catalogue could not be loaded:', error);
     }
