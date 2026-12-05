@@ -42,6 +42,7 @@ import { AuthPage, AccountPage } from './pages/AuthAndAccountPages';
 import { InfoPages } from './pages/InfoPages';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { auth, signInWithGooglePopup, signOutFirebase } from './lib/firebase';
+import { loadPublishedProducts } from './services/productCatalogFirestore';
 import {
   loadCustomerProfileFromFirestore,
   loadWishlistFromFirestore,
@@ -146,13 +147,18 @@ function StorefrontApp() {
 
   const refreshStorefront = useCallback(async () => {
     try {
+      const remoteProducts = await loadPublishedProducts();
+      if (remoteProducts.length > 0) setProducts(remoteProducts);
+    } catch (error) {
+      console.error('Published Firestore catalogue could not be loaded:', error);
+    }
+    try {
       const res = await fetch('/api/storefront');
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.categories)) setCategories(data.categories);
       if (Array.isArray(data.homepageSections)) setHomepageSections(data.homepageSections);
       if (Array.isArray(data.offers)) setOffers(data.offers);
-      if (Array.isArray(data.products)) setProducts(data.products);
       if (Array.isArray(data.coupons)) setCoupons(data.coupons);
       if (Array.isArray(data.reviews)) setReviews(data.reviews);
       if (data.settings) setSettings(data.settings);
