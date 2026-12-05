@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - phase-2-security-implementation
+      - feature/firebase-product-management
   pull_request:
     branches:
       - main
