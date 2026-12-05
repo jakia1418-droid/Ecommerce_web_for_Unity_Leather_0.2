@@ -322,6 +322,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         const storedProducts = await loadAdminProducts();
         if (!mounted) return;
         setAdminProducts(storedProducts);
+        await onRefreshStorefront();
         setAdminUser(currentUser);
         setAuthenticated(true);
         setAuthError('');
