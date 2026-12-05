@@ -56,6 +56,7 @@ import type {
 import { FUTURE_CATEGORIES_ROADMAP, formatBdt } from '../data/catalog';
 import { auth, db, signInWithGooglePopup, signOutFirebase } from '../lib/firebase';
 import { UnityLogo } from '../components/UnityLogo';
+import { deleteAdminProduct, loadAdminProducts, saveAdminProduct, setAdminProductVisibility, setAllAdminProductsVisibility } from '../services/productCatalogFirestore';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import {
   connectGmailWithGoogle,
@@ -284,6 +285,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     setActiveTab(initialTab);
   }, [initialTab]);
 
+  useEffect(() => {
+    setAdminProducts(products);
+  }, [products]);
+
   // The legacy local-JSON admin session is not used by the static AI Studio deployment.
   // Verify administrator access directly against the Firebase Auth identity and /admins/{uid}.
   const adminHeaders = () => ({
@@ -318,6 +323,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         }
 
         if (!mounted) return;
+        const storedProducts = await loadAdminProducts();
+        if (!mounted) return;
+        setAdminProducts(storedProducts);
         setAdminUser(currentUser);
         setAuthenticated(true);
         setAuthError('');
@@ -1020,23 +1028,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       specifications: specs,
                     };
 
-                    const url = editingProductId
-                      ? `/api/admin/products/${editingProductId}`
-                      : '/api/admin/products';
-                    const method = editingProductId ? 'PUT' : 'POST';
-                    const res = await fetch(url, {
-                      method,
-                      headers: adminHeaders(),
-                      body: JSON.stringify(payload),
-                    });
-                    const data = await res.json();
-                    if (!res.ok) {
-                      setProductError(data.error || 'Could not save product.');
-                      return;
-                    }
-                    if (Array.isArray(data.products)) {
-                      setAdminProducts(data.products);
-                    }
+                    const productRecord = {
+                      ...payload,
+                      id: editingProductId || `ul-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                    } as Product;
+                    await saveAdminProduct(productRecord);
+                    setAdminProducts(await loadAdminProducts());
                     await onRefreshStorefront();
                     setStatusMsg(
                       editingProductId
@@ -1622,17 +1619,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await fetch('/api/admin/products/bulk-visibility', {
-                          method: 'POST',
-                          headers: adminHeaders(),
-                          body: JSON.stringify({ action: 'hide-samples' }),
-                        });
-                        const data = await res.json();
-                        if (res.ok && Array.isArray(data.products)) {
-                          setAdminProducts(data.products);
-                          await onRefreshStorefront();
-                          setStatusMsg('All sample listings hidden from public website.');
-                        }
+                        const updated = await setAllAdminProductsVisibility(adminProducts, false, true);
+                        setAdminProducts(updated);
+                        await onRefreshStorefront();
+                        setStatusMsg('All sample listings hidden from public website.');
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#B58A4A] bg-[#F7F3EC] text-[11px] font-semibold text-[#24150F] hover:bg-[#E9DFD1]"
                     >
@@ -1642,17 +1632,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await fetch('/api/admin/products/bulk-visibility', {
-                          method: 'POST',
-                          headers: adminHeaders(),
-                          body: JSON.stringify({ action: 'publish-all' }),
-                        });
-                        const data = await res.json();
-                        if (res.ok && Array.isArray(data.products)) {
-                          setAdminProducts(data.products);
-                          await onRefreshStorefront();
-                          setStatusMsg('All catalog products set live on website.');
-                        }
+                        const updated = await setAllAdminProductsVisibility(adminProducts, true);
+                        setAdminProducts(updated);
+                        await onRefreshStorefront();
+                        setStatusMsg('All catalog products set live on website.');
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#24150F] text-[#F7F3EC] text-[11px] font-semibold hover:bg-[#382318]"
                     >
@@ -1766,21 +1749,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                             <button
                               type="button"
                               onClick={async () => {
-                                const res = await fetch(`/api/admin/products/${p.id}`, {
-                                  method: 'PUT',
-                                  headers: adminHeaders(),
-                                  body: JSON.stringify({ isPublished: !isLive }),
-                                });
-                                const data = await res.json();
-                                if (res.ok && Array.isArray(data.products)) {
-                                  setAdminProducts(data.products);
-                                  await onRefreshStorefront();
-                                  setStatusMsg(
-                                    `"${p.name}" is now ${
-                                      !isLive ? 'visible on the website' : 'hidden from the website'
-                                    }.`
-                                  );
-                                }
+                                await setAdminProductVisibility(p.id, !isLive);
+                                setAdminProducts((current) => current.map((item) =>
+                                  item.id === p.id ? { ...item, isPublished: !isLive } : item
+                                ));
+                                await onRefreshStorefront();
+                                setStatusMsg(
+                                  `"${p.name}" is now ${
+                                    !isLive ? 'visible on the website' : 'hidden from the website'
+                                  }.`
+                                );
                               }}
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border transition-colors ${
                                 isLive
@@ -1815,14 +1793,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    const res = await fetch(`/api/admin/products/${p.id}`, {
-                                      method: 'DELETE',
-                                      headers: adminHeaders(),
-                                    });
-                                    const data = await res.json();
-                                    if (res.ok && Array.isArray(data.products)) {
-                                      setAdminProducts(data.products);
-                                    }
+                                    await deleteAdminProduct(p.id);
+                                    setAdminProducts((current) => current.filter((item) => item.id !== p.id));
                                     setConfirmDeleteId(null);
                                     if (editingProductId === p.id) resetProductForm();
                                     await onRefreshStorefront();
