@@ -756,120 +756,14 @@ async function startServer() {
     });
   });
 
-  app.post('/api/orders', (req, res) => {
-    const body = req.body || {};
-    const customerName = String(body.customerName || '').trim();
-    const phone = String(body.phone || '').replace(/\s+/g, '');
-    const email = body.email ? String(body.email).trim() : undefined;
-    const district = String(body.district || '').trim();
-    const area = String(body.area || '').trim();
-    const address = String(body.address || '').trim();
-    const notes = body.notes ? String(body.notes).trim() : undefined;
-    const deliveryOption = String(body.deliveryOption || '');
-    const paymentMethod = String(body.paymentMethod || '');
-    const couponCode = body.couponCode ? String(body.couponCode).trim().toUpperCase() : undefined;
-    const requestedItems = Array.isArray(body.items) ? body.items : [];
-
-    if (!customerName || !/^01[3-9]\d{8}$/.test(phone) || !district || !area || !address) {
-      res.status(400).json({ error: 'Please provide valid recipient details and a valid Bangladesh mobile number (01XXXXXXXXX).' });
-      return;
-    }
-    if (requestedItems.length === 0) {
-      res.status(400).json({ error: 'Order must contain at least one footwear item.' });
-      return;
-    }
-    if (!db.settings.enabledPayments.includes(paymentMethod)) {
-      res.status(400).json({ error: 'Selected payment method is not enabled.' });
-      return;
-    }
-
-    const verifiedItems: any[] = [];
-    let subtotalBdt = 0;
-
-    for (const item of requestedItems) {
-      const product = db.products.find((p) => p.id === item.productId);
-      const qty = Math.max(1, Math.min(20, Number(item.quantity) || 1));
-      const size = Number(item.size);
-      if (!product || !product.sizes.includes(size)) {
-        res.status(400).json({ error: 'Invalid product or shoe size in cart.' });
-        return;
-      }
-      const color =
-        product.colors.find((c: any) => c.name === item.color?.name) || product.colors[0];
-      subtotalBdt += product.priceBdt * qty;
-      verifiedItems.push({
-        key: `${product.id}-${size}-${color.name}`,
-        productId: product.id,
-        name: product.name,
-        categoryLabel: product.categoryLabel,
-        image: product.images[0],
-        priceBdt: product.priceBdt,
-        originalPriceBdt: product.originalPriceBdt,
-        size,
-        color,
-        quantity: qty,
-      });
-      if (typeof product.sizeStock?.[size] === 'number') {
-        product.sizeStock[size] = Math.max(0, product.sizeStock[size] - qty);
-      }
-    }
-
-    let discountBdt = 0;
-    let appliedCode: string | undefined;
-    if (couponCode) {
-      const coupon = db.coupons.find((c) => c.code === couponCode && c.active);
-      if (coupon && subtotalBdt >= coupon.minOrderBdt) {
-        discountBdt = Math.round((subtotalBdt * coupon.discountPercent) / 100);
-        appliedCode = coupon.code;
-      }
-    }
-
-    let deliveryFeeBdt = 0;
-    if (deliveryOption === 'Barishal Showroom Pickup (Free)') {
-      deliveryFeeBdt = 0;
-    } else if (subtotalBdt >= db.settings.freeDeliveryThreshold) {
-      deliveryFeeBdt = 0;
-    } else if (deliveryOption === 'Barishal City Home Delivery') {
-      deliveryFeeBdt = Number(db.settings.barishalDeliveryFee) || 70;
-    } else {
-      deliveryFeeBdt = Number(db.settings.nationwideDeliveryFee) || 130;
-    }
-
-    const totalBdt = Math.max(0, subtotalBdt - discountBdt + deliveryFeeBdt);
-    const token = getBearerToken(req);
-    const linkedCustomerId = token ? customerSessions.get(token) : undefined;
-
-    const order = {
-      id: `UL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-      createdAt: new Date().toLocaleString('en-GB', {
-        year: 'numeric',
-        month: 'short',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      customerId: linkedCustomerId,
-      customerName,
-      phone,
-      email,
-      district,
-      area,
-      address,
-      notes,
-      deliveryOption,
-      deliveryFeeBdt,
-      paymentMethod,
-      couponCode: appliedCode,
-      discountBdt,
-      subtotalBdt,
-      totalBdt,
-      status: 'Pending Verification',
-      items: verifiedItems,
-    };
-
-    db.orders.unshift(order);
-    saveDb(db);
-    res.status(201).json({ order });
+  // Order submission is intentionally disabled until a trusted backend can
+  // validate identity, catalog prices, stock, discounts, delivery and totals.
+  // Keep this server-side guard even if a client bypasses the checkout UI.
+  app.post('/api/orders', (_req, res) => {
+    res.status(503).json({
+      code: 'ORDER_SUBMISSION_DISABLED',
+      error: 'Online ordering is temporarily unavailable. Please contact the Unity Leather showroom.',
+    });
   });
 
   app.get('/api/orders/track/:orderId', (req, res) => {

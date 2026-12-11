@@ -42,14 +42,12 @@ import { AuthPage, AccountPage } from './pages/AuthAndAccountPages';
 import { InfoPages } from './pages/InfoPages';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { auth, signInWithGooglePopup, signOutFirebase } from './lib/firebase';
+import { loadPublishedProducts } from './services/productCatalogFirestore';
 import {
   loadCustomerProfileFromFirestore,
   loadWishlistFromFirestore,
   saveCustomerProfileToFirestore,
-  saveOrderToFirestore,
-  saveVerifiedReviewToFirestore,
   saveWishlistToFirestore,
-  subscribeCustomerOrdersFromFirestore,
 } from './services/firestoreSync';
 
 const STORAGE_CART_KEY = 'ul_cart_v2';
@@ -112,7 +110,6 @@ function StorefrontApp() {
     () => localStorage.getItem(STORAGE_CUSTOMER_TOKEN_KEY) || ''
   );
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [firebaseAuthReady, setFirebaseAuthReady] = useState(false);
   const [profile, setProfile] = useState<CustomerProfile>(GUEST_PROFILE);
   const [customerOrders, setCustomerOrders] = useState<OrderRecord[]>([]);
 
@@ -150,13 +147,18 @@ function StorefrontApp() {
 
   const refreshStorefront = useCallback(async () => {
     try {
+      const remoteProducts = await loadPublishedProducts();
+      setProducts(remoteProducts);
+    } catch (error) {
+      console.error('Published Firestore catalogue could not be loaded:', error);
+    }
+    try {
       const res = await fetch('/api/storefront');
       if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data.categories)) setCategories(data.categories);
       if (Array.isArray(data.homepageSections)) setHomepageSections(data.homepageSections);
       if (Array.isArray(data.offers)) setOffers(data.offers);
-      if (Array.isArray(data.products)) setProducts(data.products);
       if (Array.isArray(data.coupons)) setCoupons(data.coupons);
       if (Array.isArray(data.reviews)) setReviews(data.reviews);
       if (data.settings) setSettings(data.settings);
@@ -197,7 +199,6 @@ function StorefrontApp() {
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
-      setFirebaseAuthReady(true);
       if (!user) return;
 
       try {
@@ -229,25 +230,7 @@ function StorefrontApp() {
     return () => unsubAuth();
   }, []);
 
-  // Subscribe to real-time orders only when Firebase Auth is ready and signed in
-  useEffect(() => {
-    if (!firebaseAuthReady || !firebaseUser) return;
-    const unsubOrders = subscribeCustomerOrdersFromFirestore(
-      firebaseUser.uid,
-      (orders) => {
-        setCustomerOrders((prev) => {
-          const merged = new Map<string, OrderRecord>();
-          for (const o of prev) merged.set(o.id, o);
-          for (const o of orders) merged.set(o.id, o);
-          return Array.from(merged.values());
-        });
-      },
-      (err) => {
-        console.error('Firestore orders subscription error:', err);
-      }
-    );
-    return () => unsubOrders();
-  }, [firebaseAuthReady, firebaseUser]);
+  // Order history stays unavailable until a trusted order-processing backend exists.
 
   const navigate = useCallback((nextRoute: AppRoute) => {
     setRoute(nextRoute);
@@ -345,7 +328,7 @@ function StorefrontApp() {
     [firebaseUser, showToast]
   );
 
-  const handlePlaceOrder = async (payload: {
+  const handlePlaceOrder = async (_payload: {
     customerName: string;
     phone: string;
     email?: string;
@@ -356,40 +339,10 @@ function StorefrontApp() {
     deliveryOption: DeliveryOption;
     paymentMethod: PaymentMethod;
   }): Promise<OrderRecord> => {
-    const res = await fetch('/api/orders', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(customerToken ? { Authorization: `Bearer ${customerToken}` } : {}),
-      },
-      body: JSON.stringify({
-        ...payload,
-        couponCode: appliedCoupon?.code,
-        items: cart,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || 'Could not place order.');
-    }
-
-    const createdOrder = data.order as OrderRecord;
-    setCustomerOrders((prev) => [createdOrder, ...prev.filter((o) => o.id !== createdOrder.id)]);
-
-    if (firebaseUser) {
-      try {
-        await saveOrderToFirestore(firebaseUser.uid, createdOrder);
-      } catch (err) {
-        console.error('Firestore order sync failed:', err);
-      }
-    }
-
-    setCart([]);
-    setAppliedCoupon(null);
-    await refreshStorefront();
-    showToast(`Order ${createdOrder.id} confirmed!`);
-    return createdOrder;
+    // Fail closed until a trusted order-processing backend is implemented and verified.
+    throw new Error(
+      'Online ordering is temporarily unavailable. Please contact the Unity Leather showroom to confirm product availability.'
+    );
   };
 
   const handleCustomerLogin = async (identifier: string, password: string) => {
@@ -483,40 +436,25 @@ function StorefrontApp() {
     rating: number;
     comment: string;
   }) => {
-    if (customerToken) {
-      const res = await fetch('/api/account/reviews', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${customerToken}`,
-        },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Unable to submit review.');
-      }
+    if (!customerToken) {
+      throw new Error(
+        'Review submission is not available yet. Please contact the Unity Leather showroom.'
+      );
     }
-    if (firebaseUser) {
-      await saveVerifiedReviewToFirestore(firebaseUser.uid, {
-        orderId: payload.orderId,
-        customerName: profile.name || firebaseUser.displayName || 'Customer',
-        district: profile.district || 'Barishal',
-        productName: payload.productName,
-        rating: payload.rating,
-        comment: payload.comment,
-      });
+
+    const res = await fetch('/api/account/reviews', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${customerToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || 'Unable to submit review.');
     }
     showToast('Review submitted for showroom moderation.');
-  };
-
-  const handleSubscribeNewsletter = async (email: string) => {
-    await fetch('/api/newsletter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    });
-    showToast('Subscribed to Unity Leather updates.');
   };
 
   const activeProduct =
@@ -524,11 +462,10 @@ function StorefrontApp() {
       ? products.find((p) => p.id === route.productId) || products[0]
       : null;
 
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-
   return (
     <MapsProvider serverApiKey={mapsApiKey}>
       <div className="min-h-screen flex flex-col bg-[#F7F3EC] text-[#252321]">
+        <div className="bg-[#E5B82E] text-[#24150F] px-4 py-2 text-center text-[11px] sm:text-xs font-semibold tracking-wide">PUBLIC CATALOGUE SHOWCASE · Sample styles and prices only — confirm product, price, size and availability with the showroom. Online ordering is not available yet.</div>
         {mapsQuotaExceeded && (
           <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
             <span>
@@ -549,11 +486,7 @@ function StorefrontApp() {
         <Header
           currentRoute={route}
           settings={settings}
-          cartCount={cartCount}
-          wishlistCount={wishlistIds.length}
-          isAuthenticated={isAuthenticated}
           onNavigate={navigate}
-          onOpenCart={() => setCartDrawerOpen(true)}
         />
 
         <main className="flex-1">
@@ -595,8 +528,6 @@ function StorefrontApp() {
               recentlyViewedIds={recentlyViewedIds}
               wishlistIds={wishlistIds}
               onNavigate={navigate}
-              onAddToCart={addToCart}
-              onBuyNow={handleBuyNow}
               onToggleWishlist={handleToggleWishlist}
               onOpenSizeGuide={() => setSizeGuideOpen(true)}
               onQuickView={setQuickViewProduct}
@@ -705,7 +636,6 @@ function StorefrontApp() {
         <Footer
           settings={settings}
           onNavigate={navigate}
-          onSubscribeNewsletter={handleSubscribeNewsletter}
         />
 
         <CartDrawer
@@ -721,7 +651,6 @@ function StorefrontApp() {
           product={quickViewProduct}
           isWishlisted={quickViewProduct ? wishlistIds.includes(quickViewProduct.id) : false}
           onClose={() => setQuickViewProduct(null)}
-          onAddToCart={addToCart}
           onToggleWishlist={handleToggleWishlist}
           onViewFullDetails={(productId) => navigate({ name: 'product', productId })}
         />

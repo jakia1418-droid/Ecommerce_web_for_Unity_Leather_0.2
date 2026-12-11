@@ -1,0 +1,170 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function verifiedUser() {
+      return signedIn() && request.auth.token.email_verified == true;
+    }
+    function validId(value) {
+      return value is string && value.size() > 0 && value.size() <= 128
+        && value.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function activeAdmin() {
+      return verifiedUser()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Admin membership is provisioned out-of-band. Clients cannot grant roles.
+    match /admins/{adminId} {
+      allow get: if signedIn() && (owner(adminId) || activeAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Customer profiles: owner only; email/UID are bound to Auth identity.
+    match /users/{userId} {
+      allow get: if validId(userId) && (owner(userId) || activeAdmin());
+      allow list: if activeAdmin();
+      allow create: if verifiedUser() && owner(userId)
+        && request.resource.data.keys().hasAll([
+          'uid', 'name', 'email', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.district is string
+        && request.resource.data.district.size() >= 2
+        && request.resource.data.district.size() <= 80
+        && request.resource.data.savedAddresses is list
+        && request.resource.data.savedAddresses.size() <= 10
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if verifiedUser() && owner(userId)
+        && request.resource.data.keys().hasAll([
+          'uid', 'name', 'email', 'phone', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'phone', 'district', 'savedAddresses', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() <= 30
+        && request.resource.data.district is string
+        && request.resource.data.district.size() >= 2
+        && request.resource.data.district.size() <= 80
+        && request.resource.data.savedAddresses is list
+        && request.resource.data.savedAddresses.size() <= 10
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'phone', 'district', 'savedAddresses', 'updatedAt']);
+      allow delete: if activeAdmin();
+    }
+
+    // Wishlist is private and keyed by the authenticated UID.
+    match /wishlists/{userId} {
+      allow get: if validId(userId) && (owner(userId) || activeAdmin());
+      allow list: if false;
+      allow create: if verifiedUser() && owner(userId)
+        && request.resource.data.keys().hasOnly(['userId', 'productIds', 'updatedAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.productIds is list
+        && request.resource.data.productIds.size() <= 100
+        && request.resource.data.updatedAt == request.time;
+      allow update: if verifiedUser() && owner(userId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.productIds is list
+        && request.resource.data.productIds.size() <= 100
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['productIds', 'updatedAt']);
+      allow delete: if owner(userId) || activeAdmin();
+    }
+
+    function validProduct(data, productId) {
+      return data.keys().hasAll([
+          'id', 'sku', 'name', 'categoryId', 'categoryLabel', 'sourcingModel',
+          'priceBdt', 'isNewArrival', 'isBestSeller', 'isFeatured', 'isPublished',
+          'isSampleListing', 'stockStatus', 'images', 'colors', 'sizes',
+          'sizeStock', 'shortDescription', 'specifications'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sku', 'name', 'categoryId', 'categoryLabel', 'sourcingModel',
+          'priceBdt', 'originalPriceBdt', 'isNewArrival', 'isBestSeller',
+          'isFeatured', 'isPublished', 'isSampleListing', 'stockStatus',
+          'images', 'colors', 'sizes', 'sizeStock', 'shortDescription',
+          'specifications'
+        ])
+        && validId(data.id) && data.id == productId
+        && data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 64
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.categoryId in [
+          'formal-shoes', 'loafers', 'casual-shoes', 'chelsea-boots',
+          'tassel-loafers', 'leather-slippers', 'leather-sandals', 'other-footwear'
+        ]
+        && data.categoryLabel is string && data.categoryLabel.size() <= 80
+        && data.sourcingModel in ['Unity Leather Own-Brand', 'Curated Supplier Line']
+        && data.priceBdt is number && data.priceBdt > 0 && data.priceBdt <= 1000000
+        && (!('originalPriceBdt' in data) || data.originalPriceBdt == null
+          || (data.originalPriceBdt is number && data.originalPriceBdt > data.priceBdt))
+        && data.isNewArrival is bool && data.isBestSeller is bool
+        && data.isFeatured is bool && data.isPublished is bool
+        && data.isSampleListing is bool
+        && data.stockStatus is string && data.stockStatus.size() <= 80
+        && data.images is list && data.images.size() <= 10
+        && data.colors is list && data.colors.size() <= 20
+        && data.sizes is list && data.sizes.size() >= 1 && data.sizes.size() <= 20
+        && data.sizeStock is map
+        && data.shortDescription is string && data.shortDescription.size() <= 2000
+        && data.specifications is list && data.specifications.size() <= 30;
+    }
+
+    // Public catalogue access is limited to published, non-sample products.
+    // Only verified active administrators can create, edit, publish or delete.
+    match /products/{productId} {
+      allow get, list: if (resource.data.isPublished == true
+        && resource.data.isSampleListing == false) || activeAdmin();
+      allow create: if activeAdmin() && validProduct(request.resource.data, productId);
+      allow update: if activeAdmin()
+        && validProduct(request.resource.data, productId)
+        && request.resource.data.id == resource.data.id;
+      allow delete: if activeAdmin() && validId(productId);
+    }
+
+    // Orders must not be client-created: pricing, stock, coupons and totals need
+    // trusted server validation. Checkout remains intentionally disabled.
+    match /orders/{orderId} {
+      allow get: if signedIn()
+        && (resource.data.userId == request.auth.uid || activeAdmin());
+      allow list: if activeAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Reviews are read-only to clients. Verification and publication require
+    // trusted order-eligibility checks and a trusted backend/admin workflow.
+    match /reviews/{reviewId} {
+      allow get, list: if resource.data.published == true
+        || (signedIn() && resource.data.userId == request.auth.uid)
+        || activeAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // All other collections and documents are denied unless explicitly added
+    // after schema review and emulator tests.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

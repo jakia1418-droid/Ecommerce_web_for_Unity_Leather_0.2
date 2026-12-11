@@ -16,7 +16,7 @@ interface ShopPageProps {
   onQuickAdd: (product: Product) => void;
 }
 
-type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'discount';
+type SortOption = 'featured' | 'price-asc' | 'price-desc';
 
 interface FilterState {
   category: ExistingCategoryId | 'new-arrivals' | 'all';
@@ -24,7 +24,6 @@ interface FilterState {
   maxPrice: number;
   size: number | null;
   color: string | null;
-  onlyDiscounted: boolean;
   onlyConfirmable: boolean;
 }
 
@@ -45,7 +44,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     maxPrice: 7000,
     size: null,
     color: null,
-    onlyDiscounted: false,
     onlyConfirmable: false,
   });
 
@@ -55,7 +53,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     maxPrice: 7000,
     size: null,
     color: null,
-    onlyDiscounted: false,
     onlyConfirmable: false,
   });
 
@@ -104,12 +101,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
       if (appliedFilters.color && !p.colors.some((c) => c.name === appliedFilters.color)) {
         return false;
       }
-      if (
-        appliedFilters.onlyDiscounted &&
-        !(p.originalPriceBdt && p.originalPriceBdt > p.priceBdt)
-      ) {
-        return false;
-      }
       if (appliedFilters.onlyConfirmable && p.stockStatus !== 'Sample — Confirm at Store') {
         return false;
       }
@@ -127,13 +118,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
     }
     if (sortBy === 'price-desc') {
       return [...list].sort((a, b) => b.priceBdt - a.priceBdt);
-    }
-    if (sortBy === 'discount') {
-      return [...list].sort((a, b) => {
-        const da = a.originalPriceBdt ? a.originalPriceBdt - a.priceBdt : 0;
-        const db = b.originalPriceBdt ? b.originalPriceBdt - b.priceBdt : 0;
-        return db - da;
-      });
     }
     return list;
   }, [products, appliedFilters, searchQuery, sortBy]);
@@ -161,7 +145,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
       maxPrice: 7000,
       size: null,
       color: null,
-      onlyDiscounted: false,
       onlyConfirmable: false,
     };
     setDraftFilters(reset);
@@ -284,17 +267,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
         <label className="flex items-center gap-2 cursor-pointer">
           <input
             type="checkbox"
-            checked={draftFilters.onlyDiscounted}
-            onChange={(e) =>
-              setDraftFilters((p) => ({ ...p, onlyDiscounted: e.target.checked }))
-            }
-            className="accent-[#24150F]"
-          />
-          <span>Seasonal Offer Items Only</span>
-        </label>
-        <label className="flex items-center gap-2 cursor-pointer">
-          <input
-            type="checkbox"
             checked={draftFilters.onlyConfirmable}
             onChange={(e) =>
               setDraftFilters((p) => ({ ...p, onlyConfirmable: e.target.checked }))
@@ -369,7 +341,6 @@ export const ShopPage: React.FC<ShopPageProps> = ({
             <option value="featured">Sort: Featured</option>
             <option value="price-asc">Price: Low to High</option>
             <option value="price-desc">Price: High to Low</option>
-            <option value="discount">Biggest Savings</option>
           </select>
 
           <button

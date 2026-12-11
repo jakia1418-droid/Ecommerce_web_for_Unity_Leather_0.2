@@ -3,12 +3,7 @@ import {
   ChevronRight,
   Heart,
   Info,
-  Minus,
-  Plus,
-  RefreshCw,
   Ruler,
-  ShoppingBag,
-  Truck,
 } from 'lucide-react';
 import type { AppRoute, Product, ProductColor } from '../types';
 import { formatBdt } from '../data/catalog';
@@ -21,8 +16,6 @@ interface ProductDetailPageProps {
   recentlyViewedIds: string[];
   wishlistIds: string[];
   onNavigate: (route: AppRoute) => void;
-  onAddToCart: (product: Product, size: number, color: ProductColor, quantity: number) => void;
-  onBuyNow: (product: Product, size: number, color: ProductColor, quantity: number) => void;
   onToggleWishlist: (productId: string) => void;
   onOpenSizeGuide: () => void;
   onQuickView: (product: Product) => void;
@@ -35,8 +28,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   recentlyViewedIds,
   wishlistIds,
   onNavigate,
-  onAddToCart,
-  onBuyNow,
   onToggleWishlist,
   onOpenSizeGuide,
   onQuickView,
@@ -45,19 +36,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState<number>(product.sizes[0] || 41);
   const [selectedColor, setSelectedColor] = useState<ProductColor>(product.colors[0]);
-  const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
     setActiveImageIdx(0);
     setSelectedSize(product.sizes[Math.min(2, product.sizes.length - 1)] || product.sizes[0]);
     setSelectedColor(product.colors[0]);
-    setQuantity(1);
   }, [product]);
 
   const isWishlisted = wishlistIds.includes(product.id);
-  const hasDiscount =
-    typeof product.originalPriceBdt === 'number' &&
-    product.originalPriceBdt > product.priceBdt;
 
   const relatedProducts = allProducts
     .filter((p) => p.id !== product.id && p.categoryId === product.categoryId)
@@ -70,7 +56,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     .filter((p): p is Product => Boolean(p))
     .slice(0, 4);
 
-  const stockForSize = product.sizeStock?.[selectedSize] ?? 0;
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
@@ -144,11 +129,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <span className="text-2xl font-bold text-[#24150F]">
                 {formatBdt(product.priceBdt)}
               </span>
-              {hasDiscount && (
-                <span className="text-sm text-[#382318]/55 line-through">
-                  {formatBdt(product.originalPriceBdt!)}
-                </span>
-              )}
+              <span className="text-[10px] uppercase tracking-wide text-[#8A6A3D]">Indicative sample price — confirm with showroom</span>
+
             </div>
           </div>
 
@@ -184,7 +166,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               <span className="text-xs font-semibold text-[#24150F]">
                 EU Size{' '}
                 <span className="font-normal text-[#382318]/70 tabular-nums">
-                  ({stockForSize > 0 ? `${stockForSize} pairs at showroom` : 'Confirm at store'})
+                  (sample size range — confirm availability at showroom)
                 </span>
               </span>
               <button
@@ -214,81 +196,29 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </div>
           </div>
 
-          {/* Quantity & Actions */}
-          <div className="space-y-3 pt-2 border-t border-[#E9DFD1]">
-            <div className="flex items-center gap-3">
-              <div className="inline-flex items-center border border-[#E9DFD1] bg-[#F7F3EC]">
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  aria-label="Decrease quantity"
-                  className="w-10 h-11 flex items-center justify-center text-[#24150F] hover:bg-[#E9DFD1]"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                </button>
-                <span className="w-10 text-center text-sm font-semibold tabular-nums">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => q + 1)}
-                  aria-label="Increase quantity"
-                  className="w-10 h-11 flex items-center justify-center text-[#24150F] hover:bg-[#E9DFD1]"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onAddToCart(product, selectedSize, selectedColor, quantity)}
-                className="flex-1 h-11 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318] transition-colors inline-flex items-center justify-center gap-2"
-              >
-                <ShoppingBag className="w-4 h-4 text-[#B58A4A]" />
-                <span>Add to Cart</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onToggleWishlist(product.id)}
-                aria-label="Toggle wishlist"
-                className={`w-11 h-11 border flex items-center justify-center transition-colors ${
-                  isWishlisted
-                    ? 'bg-[#24150F] border-[#24150F] text-[#B58A4A]'
-                    : 'border-[#E9DFD1] text-[#24150F] hover:border-[#24150F]'
-                }`}
-              >
-                <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-[#B58A4A]' : ''}`} />
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onBuyNow(product, selectedSize, selectedColor, quantity)}
-              className="w-full h-11 bg-[#B58A4A] text-[#24150F] text-xs font-bold uppercase tracking-wider hover:bg-[#c89d5d] transition-colors"
-            >
-              Buy Now — Cash on Delivery Available
+          {/* Catalogue enquiry actions — online ordering is not enabled */}
+          <div className="space-y-3 pt-4 border-t border-[#E9DFD1]">
+            <p className="text-xs text-[#382318]/80">
+              This is a sample catalogue style. Contact the showroom to confirm the current product,
+              price, available sizes, and stock before visiting or purchasing.
+            </p>
+            <a href="tel:01721700847" className="w-full h-11 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318] transition-colors inline-flex items-center justify-center">
+              Call Showroom — 01721700847
+            </a>
+            <a href="https://wa.me/8801721700847" target="_blank" rel="noopener noreferrer" className="w-full h-11 bg-[#B58A4A] text-[#24150F] text-xs font-bold uppercase tracking-wider hover:bg-[#c89d5d] transition-colors inline-flex items-center justify-center">
+              Ask on WhatsApp
+            </a>
+            <button type="button" onClick={() => onToggleWishlist(product.id)} className="w-full h-10 border border-[#E9DFD1] text-xs font-semibold uppercase tracking-wider text-[#24150F] hover:border-[#24150F]">
+              {isWishlisted ? 'Saved to Wishlist' : 'Save to Wishlist'}
             </button>
           </div>
 
-          {/* Trust Notes */}
-          <div className="pt-4 border-t border-[#E9DFD1] space-y-2.5 text-xs text-[#382318]">
-            <div className="flex items-start gap-2.5">
-              <Truck className="w-4 h-4 text-[#B58A4A] shrink-0 mt-0.5" />
-              <span>
-                Barishal Home Delivery (৳ 70) · Nationwide Bangladesh Courier (৳ 130) · Free pickup at Nahar Market.
-              </span>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <RefreshCw className="w-4 h-4 text-[#B58A4A] shrink-0 mt-0.5" />
-              <span>7-day unworn size exchange guarantee across all Unity Leather footwear.</span>
-            </div>
+          <div className="pt-3 border-t border-[#E9DFD1] text-xs text-[#382318]">
             <div className="flex items-start gap-2.5">
               <Info className="w-4 h-4 text-[#B58A4A] shrink-0 mt-0.5" />
-              <span>Call 01721700847 for showroom sizing confirmation before dispatch.</span>
+              <span>Sample catalogue only. Final product specifications, pricing, and availability must be confirmed directly with the Barishal showroom.</span>
             </div>
           </div>
-
           {/* Specifications */}
           <div className="pt-4 border-t border-[#E9DFD1]">
             <h2 className="text-xs font-bold uppercase tracking-wider text-[#24150F] mb-3">
