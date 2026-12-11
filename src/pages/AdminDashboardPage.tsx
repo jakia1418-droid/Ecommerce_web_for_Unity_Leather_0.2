@@ -56,6 +56,7 @@ import type {
 import { FUTURE_CATEGORIES_ROADMAP, formatBdt } from '../data/catalog';
 import { auth, db, signInWithGooglePopup, signOutFirebase } from '../lib/firebase';
 import { UnityLogo } from '../components/UnityLogo';
+import { deleteAdminProduct, loadAdminProducts, saveAdminProduct, setAdminProductVisibility, setAllAdminProductsVisibility } from '../services/productCatalogFirestore';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import {
   connectGmailWithGoogle,
@@ -318,6 +319,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         }
 
         if (!mounted) return;
+        const storedProducts = await loadAdminProducts();
+        if (!mounted) return;
+        setAdminProducts(storedProducts);
+        await onRefreshStorefront();
         setAdminUser(currentUser);
         setAuthenticated(true);
         setAuthError('');
@@ -1020,23 +1025,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       specifications: specs,
                     };
 
-                    const url = editingProductId
-                      ? `/api/admin/products/${editingProductId}`
-                      : '/api/admin/products';
-                    const method = editingProductId ? 'PUT' : 'POST';
-                    const res = await fetch(url, {
-                      method,
-                      headers: adminHeaders(),
-                      body: JSON.stringify(payload),
-                    });
-                    const data = await res.json();
-                    if (!res.ok) {
-                      setProductError(data.error || 'Could not save product.');
-                      return;
-                    }
-                    if (Array.isArray(data.products)) {
-                      setAdminProducts(data.products);
-                    }
+                    const productRecord = {
+                      ...payload,
+                      id: editingProductId || `ul-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                    } as Product;
+                    await saveAdminProduct(productRecord);
+                    setAdminProducts(await loadAdminProducts());
                     await onRefreshStorefront();
                     setStatusMsg(
                       editingProductId
@@ -1044,8 +1038,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         : `Added "${payload.name}" (${payload.isPublished ? 'Live on website' : 'Saved hidden'}).`
                     );
                     resetProductForm();
-                  } catch {
-                    setProductError('Network error while saving product.');
+                  } catch (error) {
+                    setProductError(error instanceof Error ? error.message : 'Could not save product to Firestore.');
                   } finally {
                     setSavingProduct(false);
                   }
@@ -1100,21 +1094,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         Upload your gathered PNG/JPG/WebP photos directly. First photo becomes the main card image.
                       </p>
                     </div>
-                    <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318]">
-                      <Upload className="w-3.5 h-3.5 text-[#B58A4A]" />
-                      <span>{uploadingImages ? 'Uploading...' : 'Upload Photos'}</span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        multiple
-                        disabled={uploadingImages}
-                        onChange={(e) => {
-                          handlePhotoFilesUpload(e.target.files);
-                          e.target.value = '';
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
+                    <span className="inline-flex items-center gap-2 px-4 py-2 border border-[#B58A4A] bg-white text-xs font-semibold text-[#382318]">
+                      Image file uploads will be enabled after Firebase Storage is configured. Use a secure image URL below for now.
+                    </span>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
@@ -1122,7 +1104,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="text"
                       value={imageUrlInput}
                       onChange={(e) => setImageUrlInput(e.target.value)}
-                      placeholder="Or paste an image URL (/uploads/... or https://...)"
+                      placeholder="Paste a public HTTPS image URL"
                       className="flex-1 min-w-[220px] bg-white border border-[#E9DFD1] px-3 py-2 text-xs"
                     />
                     <button
@@ -1130,8 +1112,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       onClick={() => {
                         const url = imageUrlInput.trim();
                         if (!url) return;
+                        if (!url.startsWith('https://')) {
+                          setProductError('Use a public HTTPS image URL. Local upload is not configured yet.');
+                          return;
+                        }
                         setProdImages((prev) => (prev.includes(url) ? prev : [...prev, url]));
                         setImageUrlInput('');
+                        setProductError('');
                       }}
                       className="px-4 py-2 border border-[#24150F] bg-white text-xs font-semibold text-[#24150F] hover:bg-[#E9DFD1]"
                     >
@@ -1622,17 +1609,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await fetch('/api/admin/products/bulk-visibility', {
-                          method: 'POST',
-                          headers: adminHeaders(),
-                          body: JSON.stringify({ action: 'hide-samples' }),
-                        });
-                        const data = await res.json();
-                        if (res.ok && Array.isArray(data.products)) {
-                          setAdminProducts(data.products);
-                          await onRefreshStorefront();
-                          setStatusMsg('All sample listings hidden from public website.');
-                        }
+                        const updated = await setAllAdminProductsVisibility(adminProducts, false, true);
+                        setAdminProducts(updated);
+                        await onRefreshStorefront();
+                        setStatusMsg('All sample listings hidden from public website.');
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#B58A4A] bg-[#F7F3EC] text-[11px] font-semibold text-[#24150F] hover:bg-[#E9DFD1]"
                     >
@@ -1642,17 +1622,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await fetch('/api/admin/products/bulk-visibility', {
-                          method: 'POST',
-                          headers: adminHeaders(),
-                          body: JSON.stringify({ action: 'publish-all' }),
-                        });
-                        const data = await res.json();
-                        if (res.ok && Array.isArray(data.products)) {
-                          setAdminProducts(data.products);
-                          await onRefreshStorefront();
-                          setStatusMsg('All catalog products set live on website.');
-                        }
+                        const updated = await setAllAdminProductsVisibility(adminProducts, true);
+                        setAdminProducts(updated);
+                        await onRefreshStorefront();
+                        setStatusMsg('All catalog products set live on website.');
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#24150F] text-[#F7F3EC] text-[11px] font-semibold hover:bg-[#382318]"
                     >
@@ -1766,21 +1739,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                             <button
                               type="button"
                               onClick={async () => {
-                                const res = await fetch(`/api/admin/products/${p.id}`, {
-                                  method: 'PUT',
-                                  headers: adminHeaders(),
-                                  body: JSON.stringify({ isPublished: !isLive }),
-                                });
-                                const data = await res.json();
-                                if (res.ok && Array.isArray(data.products)) {
-                                  setAdminProducts(data.products);
-                                  await onRefreshStorefront();
-                                  setStatusMsg(
-                                    `"${p.name}" is now ${
-                                      !isLive ? 'visible on the website' : 'hidden from the website'
-                                    }.`
-                                  );
-                                }
+                                await setAdminProductVisibility(p.id, !isLive);
+                                setAdminProducts((current) => current.map((item) =>
+                                  item.id === p.id ? { ...item, isPublished: !isLive } : item
+                                ));
+                                await onRefreshStorefront();
+                                setStatusMsg(
+                                  `"${p.name}" is now ${
+                                    !isLive ? 'visible on the website' : 'hidden from the website'
+                                  }.`
+                                );
                               }}
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border transition-colors ${
                                 isLive
@@ -1815,14 +1783,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    const res = await fetch(`/api/admin/products/${p.id}`, {
-                                      method: 'DELETE',
-                                      headers: adminHeaders(),
-                                    });
-                                    const data = await res.json();
-                                    if (res.ok && Array.isArray(data.products)) {
-                                      setAdminProducts(data.products);
-                                    }
+                                    await deleteAdminProduct(p.id);
+                                    setAdminProducts((current) => current.filter((item) => item.id !== p.id));
                                     setConfirmDeleteId(null);
                                     if (editingProductId === p.id) resetProductForm();
                                     await onRefreshStorefront();

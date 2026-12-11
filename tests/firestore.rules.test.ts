@@ -147,6 +147,46 @@ describe('Unity Leather draft Firestore rules', () => {
     await assertSucceeds(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'products/live')));
   });
 
+  it('allows an active verified admin to create, update and delete a valid product', async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'admins/adminUser'), { active: true });
+    });
+    const adminDb = verified('adminUser');
+    const productRef = doc(adminDb, 'products/ul-test-001');
+    const product = {
+      id: 'ul-test-001',
+      sku: 'UL-TEST-001',
+      name: 'Unity Test Loafer',
+      categoryId: 'loafers',
+      categoryLabel: 'Loafers',
+      sourcingModel: 'Unity Leather Own-Brand',
+      priceBdt: 1750,
+      isNewArrival: false,
+      isBestSeller: false,
+      isFeatured: false,
+      isPublished: false,
+      isSampleListing: false,
+      stockStatus: 'In Stock — Ready to Ship',
+      images: ['https://images.example.com/test-shoe.jpg'],
+      colors: [{ name: 'Black', hex: '#000000' }],
+      sizes: [40, 41, 42],
+      sizeStock: { 40: 2, 41: 2, 42: 1 },
+      shortDescription: 'Test product for Firestore rules.',
+      specifications: [],
+    };
+    await assertSucceeds(setDoc(productRef, product));
+    await assertSucceeds(updateDoc(productRef, { priceBdt: 1800 }));
+    await assertSucceeds(updateDoc(productRef, { isPublished: true }));
+    await assertSucceeds((await import('firebase/firestore')).deleteDoc(productRef));
+  });
+
+  it('denies product writes from ordinary verified customers', async () => {
+    const productRef = doc(verified('customer'), 'products/ul-test-002');
+    await assertFails(setDoc(productRef, {
+      id: 'ul-test-002', isPublished: true, isSampleListing: false,
+    }));
+  });
+
   it('denies all client writes to admin membership documents', async () => {
     await assertFails(setDoc(doc(verified('userA'), 'admins/userA'), {
       active: true, email: 'userA@example.com',
