@@ -2,14 +2,11 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   ChevronDown,
-  Heart,
   MapPin,
   Menu,
   Phone,
   Search,
   ShoppingBag,
-  ShoppingCart,
-  User,
   X,
 } from 'lucide-react';
 import type { AppRoute, StoreSettings } from '../types';
@@ -19,21 +16,13 @@ import { UnityLogo } from './UnityLogo';
 interface HeaderProps {
   currentRoute: AppRoute;
   settings: StoreSettings;
-  cartCount: number;
-  wishlistCount: number;
-  isAuthenticated: boolean;
   onNavigate: (route: AppRoute) => void;
-  onOpenCart: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   currentRoute,
   settings,
-  cartCount,
-  wishlistCount,
-  isAuthenticated,
   onNavigate,
-  onOpenCart,
 }) => {
   const [announcementDismissed, setAnnouncementDismissed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -207,103 +196,14 @@ export const Header: React.FC<HeaderProps> = ({
                 <Search className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={onOpenCart}
-                aria-label={`Shopping Cart (${cartCount} items)`}
-                className="relative w-9 h-9 flex items-center justify-center text-[#F7F3EC] hover:text-[#E5B82E] transition-colors"
+              <a
+                href="tel:01721700847"
+                className="inline-flex items-center gap-2 px-3 py-2 border border-[#B58A4A]/60 text-[#E5B82E] text-[10px] sm:text-xs font-semibold uppercase tracking-wider hover:bg-[#382318] transition-colors whitespace-nowrap"
               >
-                <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />
-                {cartCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#E5B82E] text-[#24150F] text-[10px] font-bold flex items-center justify-center tabular-nums leading-none">
-                    {cartCount}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleNavClick({ name: 'account', tab: 'wishlist' })}
-                aria-label={`Wishlist (${wishlistCount})`}
-                className="hidden sm:flex relative w-9 h-9 items-center justify-center text-[#F7F3EC] hover:text-[#E5B82E] transition-colors"
-              >
-                <Heart className="w-4 h-4 sm:w-5 sm:h-5" />
-                {wishlistCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#B58A4A] text-white text-[10px] font-bold flex items-center justify-center tabular-nums leading-none">
-                    {wishlistCount}
-                  </span>
-                )}
-              </button>
-
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setAccountMenuOpen((o) => !o)}
-                  aria-label="Account menu"
-                  className="inline-flex items-center gap-1 h-9 px-2 text-xs font-medium text-[#F7F3EC] hover:text-[#E5B82E] transition-colors whitespace-nowrap"
-                >
-                  <User className="w-4 h-4" />
-                  <span className="hidden sm:inline">
-                    {isAuthenticated ? 'My Account' : 'Account'}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-80" />
-                </button>
-
-                {accountMenuOpen && (
-                  <div className="absolute right-0 mt-1.5 w-48 bg-white text-[#24150F] border border-[#E9DFD1] shadow-xl py-1.5 z-50">
-                    {isAuthenticated ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleNavClick({ name: 'account', tab: 'profile' })}
-                          className="w-full text-left px-4 py-2 text-xs hover:bg-[#F7F3EC]"
-                        >
-                          Profile & Saved Addresses
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleNavClick({ name: 'account', tab: 'orders' })}
-                          className="w-full text-left px-4 py-2 text-xs hover:bg-[#F7F3EC]"
-                        >
-                          Order History
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleNavClick({ name: 'auth', mode: 'login' })}
-                          className="w-full text-left px-4 py-2 text-xs font-semibold hover:bg-[#F7F3EC]"
-                        >
-                          Customer Sign In
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleNavClick({ name: 'auth', mode: 'register' })}
-                          className="w-full text-left px-4 py-2 text-xs hover:bg-[#F7F3EC]"
-                        >
-                          Create Account
-                        </button>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handleNavClick({ name: 'track-order' })}
-                      className="w-full text-left px-4 py-2 text-xs hover:bg-[#F7F3EC]"
-                    >
-                      Track Order
-                    </button>
-                    <div className="my-1 border-t border-[#E9DFD1]" />
-                    <button
-                      type="button"
-                      onClick={() => handleNavClick({ name: 'admin', tab: 'overview' })}
-                      className="w-full text-left px-4 py-2 text-xs font-semibold text-[#382318] hover:bg-[#F7F3EC]"
-                    >
-                      Admin Console
-                    </button>
-                  </div>
-                )}
-              </div>
+                <Phone className="w-4 h-4" />
+                <span className="hidden sm:inline">Call Showroom</span>
+                <span className="sm:hidden">Call</span>
+              </a>
             </div>
           </div>
         </div>
@@ -484,20 +384,6 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   Showroom & Contact
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick({ name: 'account', tab: 'wishlist' })}
-                  className="block w-full text-left py-1.5"
-                >
-                  Wishlist ({wishlistCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick({ name: 'admin', tab: 'overview' })}
-                  className="block w-full text-left py-1.5 font-semibold text-[#24150F]"
-                >
-                  Admin Console
-                </button>
               </div>
             </div>
 
@@ -508,13 +394,6 @@ export const Header: React.FC<HeaderProps> = ({
               <p className="text-xs text-[#E9DFD1] leading-relaxed">
                 {BUSINESS_INFO.shortAddress} · {settings.storePhone}
               </p>
-              <button
-                type="button"
-                onClick={() => handleNavClick({ name: 'auth', mode: 'login' })}
-                className="mt-2 w-full py-2 bg-[#B58A4A] text-[#24150F] text-xs font-semibold uppercase tracking-wider"
-              >
-                {isAuthenticated ? 'My Account' : 'Sign In / Register'}
-              </button>
             </div>
           </div>
         </div>

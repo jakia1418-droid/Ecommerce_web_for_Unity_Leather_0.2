@@ -1,18 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Check,
   ChevronDown,
   Clock,
   Facebook,
   MapPin,
-  PackageSearch,
   Phone,
 } from 'lucide-react';
-import type { AppRoute, OrderStatus, StoreSettings } from '../types';
+import type { AppRoute, StoreSettings } from '../types';
 import {
   FUTURE_CATEGORIES_ROADMAP,
   STORE_IMAGES,
-  formatBdt,
 } from '../data/catalog';
 import { SafeImage } from '../components/SafeImage';
 import { UnityLogo } from '../components/UnityLogo';
@@ -23,14 +21,6 @@ interface InfoPageProps {
   storeLocatorNode?: React.ReactNode;
   onNavigate: (route: AppRoute) => void;
 }
-
-const ORDER_STEPS: OrderStatus[] = [
-  'Pending Verification',
-  'Confirmed',
-  'Packed',
-  'In Transit',
-  'Delivered',
-];
 
 export const InfoPages: React.FC<InfoPageProps> = ({
   route,
@@ -44,35 +34,7 @@ export const InfoPages: React.FC<InfoPageProps> = ({
   const [contactPhone, setContactPhone] = useState('');
   const [contactSubject, setContactSubject] = useState('');
   const [contactMessage, setContactMessage] = useState('');
-  const [trackInput, setTrackInput] = useState(
-    route.name === 'track-order' && route.orderId ? route.orderId : 'UL-SAMPLE-1001'
-  );
-  const [trackedOrder, setTrackedOrder] = useState<any | null>(null);
-  const [trackError, setTrackError] = useState('');
 
-  const lookupOrder = async (orderId: string) => {
-    setTrackError('');
-    try {
-      const res = await fetch(`/api/orders/track/${encodeURIComponent(orderId.trim())}`);
-      if (!res.ok) {
-        setTrackedOrder(null);
-        setTrackError(
-          `Order ID not found. Please check your order code or call ${settings.storePhone}.`
-        );
-        return;
-      }
-      const data = await res.json();
-      setTrackedOrder(data.order);
-    } catch {
-      setTrackError('Unable to reach order tracking service right now.');
-    }
-  };
-
-  useEffect(() => {
-    if (route.name === 'track-order') {
-      lookupOrder(route.orderId || 'UL-SAMPLE-1001');
-    }
-  }, [route.name]);
 
   if (route.name === 'about') {
     return (
@@ -89,8 +51,7 @@ export const InfoPages: React.FC<InfoPageProps> = ({
               {settings.brandStorySummary}
             </p>
             <p className="text-sm text-[#382318]/85 leading-relaxed">
-              Located at {settings.storeAddress}, Unity Leather serves customers both in person and
-              across all 64 districts of Bangladesh with Cash on Delivery and transparent sizing support.
+              Located at {settings.storeAddress}, Unity Leather welcomes customers to explore this public catalogue and contact the Barishal showroom to confirm current products, pricing, sizing, and availability.
             </p>
             <div className="pt-2 flex flex-wrap gap-3">
               <button
@@ -150,11 +111,10 @@ export const InfoPages: React.FC<InfoPageProps> = ({
             <UnityLogo variant="crest" />
             <div>
               <h1 className="font-display text-3xl font-semibold text-white">
-                Barishal Showroom & Order Desk
+                Barishal Showroom & Customer Enquiries
               </h1>
               <p className="mt-2 text-xs sm:text-sm text-[#E9DFD1]/80 leading-relaxed">
-                Visit us in person to inspect leather grain and confirm EU sizing, or contact our
-                customer care desk directly.
+                Visit the showroom or contact our team to ask about the products shown in this catalogue. Please confirm material details, sizing, pricing, and availability directly.
               </p>
             </div>
             <div className="space-y-4 text-sm text-[#E9DFD1]">
@@ -194,24 +154,25 @@ export const InfoPages: React.FC<InfoPageProps> = ({
               <div className="p-5 bg-[#F7F3EC] border border-[#B58A4A] text-sm text-[#24150F] flex items-center gap-2.5">
                 <Check className="w-4 h-4 text-[#B58A4A]" />
                 <span>
-                  Your message has been saved to our store desk. For immediate sizing or stock
-                  confirmation, call {settings.storePhone}.
+                  Your enquiry has been prepared in WhatsApp. Please review it and tap Send to deliver it to our showroom. If WhatsApp did not open, call {settings.storePhone}.
                 </span>
               </div>
             ) : (
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  await fetch('/api/contact', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      name: contactName,
-                      phone: contactPhone,
-                      subject: contactSubject,
-                      message: contactMessage,
-                    }),
-                  });
+                  const inquiry = [
+                    'Unity Leather showroom enquiry',
+                    'Name: ' + contactName,
+                    'Phone: ' + contactPhone,
+                    'Subject: ' + contactSubject,
+                    'Message: ' + contactMessage,
+                  ].join('\\n');
+                  window.open(
+                    'https://wa.me/8801721700847?text=' + encodeURIComponent(inquiry),
+                    '_blank',
+                    'noopener,noreferrer'
+                  );
                   setContactSent(true);
                 }}
                 className="space-y-4"
@@ -267,110 +228,34 @@ export const InfoPages: React.FC<InfoPageProps> = ({
   }
 
   if (route.name === 'track-order') {
-    const activeIdx = trackedOrder ? ORDER_STEPS.indexOf(trackedOrder.status) : -1;
     return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 lg:py-16 space-y-8">
-        <div>
-          <div className="text-xs uppercase tracking-[0.18em] text-[#B58A4A] font-medium">
-            Shipment Status
-          </div>
-          <h1 className="mt-1 font-display text-4xl font-semibold text-[#24150F]">
-            Track Your Order
-          </h1>
-          <p className="mt-2 text-sm text-[#382318]/80">
-            Enter your Unity Leather Order ID (try <span className="font-mono">UL-SAMPLE-1001</span>{' '}
-            or an order placed at checkout).
-          </p>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            lookupOrder(trackInput);
-          }}
-          className="flex flex-col sm:flex-row gap-3 bg-white border border-[#E9DFD1] p-4"
-        >
-          <div className="flex-1 flex items-center gap-2.5 px-2">
-            <PackageSearch className="w-4 h-4 text-[#B58A4A]" />
-            <input
-              type="text"
-              value={trackInput}
-              onChange={(e) => setTrackInput(e.target.value)}
-              placeholder="Enter Order ID (e.g. UL-SAMPLE-1001)"
-              className="w-full text-sm font-mono text-[#24150F] focus:outline-none"
-            />
-          </div>
-          <button
-            type="submit"
-            className="px-6 py-2.5 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider"
-          >
-            Check Status
-          </button>
-        </form>
-
-        {trackedOrder ? (
-          <div className="bg-white border border-[#E9DFD1] p-6 sm:p-8 space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E9DFD1]">
-              <div>
-                <div className="font-mono text-base font-semibold text-[#24150F]">
-                  {trackedOrder.id}
-                </div>
-                <div className="text-xs text-[#382318]/75">
-                  {trackedOrder.customerName} · {trackedOrder.district} · {trackedOrder.createdAt}
-                </div>
-              </div>
-              <div className="text-sm font-semibold tabular-nums text-[#24150F]">
-                {formatBdt(trackedOrder.totalBdt)}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-              {ORDER_STEPS.map((step, idx) => {
-                const completed = idx <= activeIdx;
-                return (
-                  <div
-                    key={step}
-                    className={`p-3 border text-xs ${
-                      completed
-                        ? 'border-[#24150F] bg-[#24150F] text-[#F7F3EC]'
-                        : 'border-[#E9DFD1] bg-[#F7F3EC] text-[#382318]/65'
-                    }`}
-                  >
-                    <div className="font-mono text-[10px] opacity-70">0{idx + 1}</div>
-                    <div className="mt-1 font-medium">{step}</div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          trackError && (
-            <div className="bg-white border border-[#E9DFD1] p-6 text-sm text-[#382318]">
-              {trackError}
-            </div>
-          )
-        )}
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 lg:py-16 space-y-5">
+        <div className="text-xs uppercase tracking-[0.18em] text-[#B58A4A] font-medium">Customer Care</div>
+        <h1 className="font-display text-4xl font-semibold text-[#24150F]">Order Tracking</h1>
+        <p className="text-sm text-[#382318]/80 leading-relaxed">
+          Online order tracking is not available during the public catalogue launch. If you have an existing showroom order, please contact our team directly with your receipt or order reference.
+        </p>
+        <a href="tel:01721700847" className="inline-flex px-6 py-3 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider">Call 01721700847</a>
       </div>
     );
   }
-
   if (route.name === 'faq') {
     const faqs = [
       {
-        q: 'Does Unity Leather deliver across all 64 districts of Bangladesh?',
-        a: `Yes. Barishal City Home Delivery is ${formatBdt(settings.barishalDeliveryFee)}, nationwide courier is ${formatBdt(settings.nationwideDeliveryFee)}, and showroom pickup at Nahar Market is free. Orders above ${formatBdt(settings.freeDeliveryThreshold)} qualify for free delivery.`,
+        q: 'Can I order directly from this website?',
+        a: 'Not yet. This public catalogue is a showcase only. Online checkout, payment, and order submission are currently disabled. Please contact the showroom directly to discuss a purchase.',
       },
       {
-        q: 'Can I pay Cash on Delivery (COD)?',
-        a: 'Yes, Cash on Delivery is available across Bangladesh alongside bKash, Nagad, and Card / SSLCommerz where enabled.',
+        q: 'Are the displayed prices and sizes confirmed?',
+        a: 'No. Product entries and prices are sample catalogue references. Please call or message the showroom to confirm current products, exact prices, available EU sizes, and stock.',
       },
       {
-        q: 'How do I confirm my EU shoe size before ordering?',
-        a: `Check our Men's Size Guide (EU 39–45) on any product page or call our showroom team at ${settings.storePhone} for foot-length fit confirmation.`,
+        q: 'How do I confirm my EU shoe size?',
+        a: `Contact our showroom team at ${settings.storePhone} for sizing guidance before visiting or purchasing.`,
       },
       {
-        q: 'What is your size exchange policy?',
-        a: 'Unworn footwear in original packaging can be exchanged for a different size within 7 days of delivery at our Barishal showroom or via courier.',
+        q: 'Where is the Unity Leather showroom?',
+        a: `Visit us at ${settings.storeAddress} during ${settings.storeHours}.`,
       },
     ];
     return (
@@ -448,36 +333,38 @@ export const InfoPages: React.FC<InfoPageProps> = ({
   }
 
   // Policy pages: delivery-policy, return-policy, privacy-policy, terms
+  // The public catalogue does not currently provide online ordering, delivery booking, or payment.
   const policyMeta: Record<string, { title: string; body: string[] }> = {
     'delivery-policy': {
-      title: 'Nationwide Delivery Policy',
+      title: 'Delivery Information',
       body: [
-        `Showroom Pickup: Collect orders free of charge from ${settings.storeAddress} during ${settings.storeHours}.`,
-        `Barishal City Home Delivery: Flat fee of ${formatBdt(settings.barishalDeliveryFee)} (1–2 business days).`,
-        `Nationwide Bangladesh Courier: Flat fee of ${formatBdt(settings.nationwideDeliveryFee)} across all 64 districts (2–4 business days).`,
-        `Free Delivery: Orders of ${formatBdt(settings.freeDeliveryThreshold)} or above qualify for complimentary nationwide shipping.`,
+        'This website is a public product catalogue only. It does not accept orders or arrange delivery.',
+        'Delivery availability, courier options, fees, coverage areas, and estimated timelines have not been confirmed on this website.',
+        'Please contact the showroom directly to discuss any delivery arrangements before making a purchase. Do not treat sample fees or delivery examples elsewhere as a confirmed offer.',
       ],
     },
     'return-policy': {
-      title: 'Size Exchange & Return Policy',
+      title: 'Exchange & Return Information',
       body: [
-        'Unity Leather offers a 7-day size exchange window on unworn footwear with original box and receipt.',
-        'Please try shoes indoors on a clean surface before outdoor wear so soles remain unmarked.',
-        `To initiate an exchange, visit our Nahar Market showroom or call ${settings.storePhone} with your Order ID.`,
+        'This public catalogue does not process purchases, returns, or exchanges.',
+        'Exchange and return eligibility, time limits, product condition requirements, and any applicable charges must be confirmed directly with the showroom before purchase.',
+        `For questions about an existing showroom purchase, contact ${settings.storePhone} and keep your receipt or order reference available.`,
       ],
     },
     'privacy-policy': {
-      title: 'Privacy Policy',
+      title: 'Privacy Notice',
       body: [
-        'Unity Leather collects only the customer name, phone number, delivery address, and optional email needed to fulfill and verify footwear orders.',
-        'Customer profiles, saved addresses, and order records are isolated to the authenticated account owner and authorized store administrators.',
+        'This website is a public catalogue. Online checkout, payment, and order submission are disabled.',
+        'If you use account or profile features, information you submit may be processed by the application services configured for those features. If you contact the showroom by phone, Facebook, or WhatsApp, the information you choose to share is handled through the service you use.',
+        'Do not send passwords, payment card details, banking credentials, or one-time verification codes through catalogue forms or social messaging. Contact the showroom if you have questions about information you have shared.',
       ],
     },
     terms: {
-      title: 'Terms of Service',
+      title: 'Catalogue Terms',
       body: [
-        'All prices are listed in Bangladeshi Taka (BDT). Sample catalog listings indicate availability pending showroom verification.',
-        'Orders placed via Cash on Delivery are confirmed by phone prior to courier dispatch.',
+        'Product entries, images, descriptions, prices, sizes, materials, and availability shown in this catalogue are illustrative references and may not reflect current showroom stock or final specifications.',
+        'Contact the showroom to verify all product details and any purchase conditions before making a decision. Display on this website does not confirm stock, reserve an item, or create an order.',
+        'Online checkout, payment, and order submission are not available through this website. Any purchase, delivery, exchange, or return arrangements must be discussed directly with the showroom.',
       ],
     },
   };

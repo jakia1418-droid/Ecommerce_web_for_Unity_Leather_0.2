@@ -123,49 +123,6 @@ export async function saveWishlistToFirestore(
   }
 }
 
-export async function saveOrderToFirestore(
-  uid: string,
-  order: OrderRecord
-): Promise<void> {
-  const safeUid = sanitizeId(uid);
-  const safeOrderId = sanitizeId(order.id, `UL-${Date.now()}`);
-  const path = `orders/${safeOrderId}`;
-  const payload: Record<string, unknown> = {
-    id: safeOrderId,
-    userId: safeUid,
-    customerName: clampStr(order.customerName, 120, 'Customer'),
-    phone: clampStr(order.phone, 30, '01700000000'),
-    district: clampStr(order.district, 80, 'Barishal'),
-    area: clampStr(order.area, 120, 'Town Hall'),
-    address: clampStr(order.address, 300, 'Barishal'),
-    deliveryOption: order.deliveryOption,
-    deliveryFeeBdt: Math.max(0, Math.min(5000, Number(order.deliveryFeeBdt || 0))),
-    paymentMethod: order.paymentMethod,
-    discountBdt: Math.max(0, Number(order.discountBdt || 0)),
-    subtotalBdt: Math.max(1, Number(order.subtotalBdt || 1)),
-    totalBdt: Math.max(0, Number(order.totalBdt || 0)),
-    status: 'Pending Verification',
-    items: (order.items || []).slice(0, 50),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  };
-
-  if (order.email && order.email.trim()) {
-    payload.email = clampStr(order.email, 180);
-  }
-  if (order.notes && order.notes.trim()) {
-    payload.notes = clampStr(order.notes, 500);
-  }
-  if (order.couponCode && order.couponCode.trim()) {
-    payload.couponCode = clampStr(order.couponCode, 40);
-  }
-
-  try {
-    await setDoc(doc(db, 'orders', safeOrderId), payload);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
-}
 
 export async function loadCustomerOrdersFromFirestore(
   uid: string

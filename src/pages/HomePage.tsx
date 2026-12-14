@@ -3,15 +3,12 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
   Facebook,
   MapPin,
   Phone,
   Plus,
   Search,
-  ShieldCheck,
   Star,
-  Truck,
 } from 'lucide-react';
 import type {
   AppRoute,
@@ -64,7 +61,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       badgeTitle: 'Premium Shoes',
       headline: settings.heroHeadline || 'Crafted for Every Step.',
       description:
-        'Explore genuine leather formal oxfords, burnished loafers, tassel styles, and everyday footwear from our Barishal flagship.',
+        'Explore sample formal, loafer, sandal, and everyday footwear styles in the Unity Leather public catalogue.',
       ctaLabel: 'Shop All Products',
       route: { name: 'shop', category: 'all' } as AppRoute,
       topProduct:
@@ -78,7 +75,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       badgeTitle: 'Boots & Casuals',
       headline: 'Built for Comfort & Poise',
       description:
-        'Discover Chelsea boots, stitched-welt derbies, and cross-strap leather sandals with nationwide Cash on Delivery.',
+        'Browse sample Chelsea boot, casual shoe, and sandal styles. Contact the showroom to confirm current product details.',
       ctaLabel: 'Shop Casual & Boots',
       route: { name: 'shop', category: 'casual-shoes' } as AppRoute,
       topProduct:
@@ -464,10 +461,10 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="p-6 bg-[#F7F3EC] border border-[#E9DFD1] space-y-2">
                 <Phone className="w-5 h-5 text-[#B58A4A]" />
                 <h3 className="font-display text-xl font-semibold text-[#24150F]">
-                  Order Hotline & Facebook
+                  Contact the Showroom
                 </h3>
                 <p className="text-xs text-[#382318] leading-relaxed tabular-nums">
-                  Phone: {settings.storePhone}
+                  Call {settings.storePhone} for product enquiries.
                 </p>
                 <a
                   href={settings.facebookUrl}
@@ -476,43 +473,41 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#24150F] underline"
                 >
                   <Facebook className="w-3.5 h-3.5" />
-                  <span>facebook.com/unityleather3</span>
+                  <span>Visit Unity Leather on Facebook</span>
                 </a>
               </div>
 
               <div className="p-6 bg-[#F7F3EC] border border-[#E9DFD1] space-y-2">
-                <Truck className="w-5 h-5 text-[#B58A4A]" />
+                <MapPin className="w-5 h-5 text-[#B58A4A]" />
                 <h3 className="font-display text-xl font-semibold text-[#24150F]">
-                  Nationwide Delivery
+                  Public Catalogue Only
                 </h3>
-                <p className="text-xs text-[#382318] leading-relaxed tabular-nums">
-                  Barishal Home Delivery ৳ {settings.barishalDeliveryFee} · Nationwide Courier ৳{' '}
-                  {settings.nationwideDeliveryFee}. Free showroom pickup.
+                <p className="text-xs text-[#382318] leading-relaxed">
+                  This website is a product showcase. Online ordering, checkout, and payment are not available.
                 </p>
                 <button
                   type="button"
-                  onClick={() => onNavigate({ name: 'delivery-policy' })}
+                  onClick={() => onNavigate({ name: 'faq' })}
                   className="text-xs font-semibold text-[#24150F] underline"
                 >
-                  Delivery Policy
+                  Read Frequently Asked Questions
                 </button>
               </div>
 
               <div className="p-6 bg-[#F7F3EC] border border-[#E9DFD1] space-y-2">
-                <CreditCard className="w-5 h-5 text-[#B58A4A]" />
+                <MapPin className="w-5 h-5 text-[#B58A4A]" />
                 <h3 className="font-display text-xl font-semibold text-[#24150F]">
-                  Secure Payment Channels
+                  Confirm Product Details
                 </h3>
                 <p className="text-xs text-[#382318] leading-relaxed">
-                  Supported: {settings.enabledPayments.join(' · ')}.
+                  Product specifications, materials, prices, sizes, and availability must be confirmed with the showroom.
                 </p>
                 <button
                   type="button"
-                  onClick={() => onNavigate({ name: 'return-policy' })}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#24150F] underline"
+                  onClick={() => onNavigate({ name: 'contact' })}
+                  className="text-xs font-semibold text-[#24150F] underline"
                 >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Exchange Policy</span>
+                  Showroom Contact Details
                 </button>
               </div>
             </div>
@@ -592,7 +587,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         ))}
                       </div>
                       <div className="bg-[#E5B82E] text-[#24150F] text-[7px] font-bold text-center py-1 rounded">
-                        Shop Nationwide COD
+                        Explore Catalogue
                       </div>
                     </div>
                   </div>

@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { doc, getDocFromServer } from 'firebase/firestore';
 import {
   BarChart3,
   Boxes,
@@ -52,7 +54,9 @@ import type {
   VerifiedReview,
 } from '../types';
 import { FUTURE_CATEGORIES_ROADMAP, formatBdt } from '../data/catalog';
+import { auth, db, signInWithGooglePopup, signOutFirebase } from '../lib/firebase';
 import { UnityLogo } from '../components/UnityLogo';
+import { deleteAdminProduct, loadAdminProducts, saveAdminProduct, setAdminProductVisibility, setAllAdminProductsVisibility } from '../services/productCatalogFirestore';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import {
   connectGmailWithGoogle,
@@ -164,12 +168,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [bootstrapped, setBootstrapped] = useState(true);
+  const [adminUser, setAdminUser] = useState<User | null>(null);
+  const [adminAuthBusy, setAdminAuthBusy] = useState(false);
   const [adminProducts, setAdminProducts] = useState<Product[]>(products);
   const [adminOrders, setAdminOrders] = useState<OrderRecord[]>(propOrders);
   const [adminCustomers, setAdminCustomers] = useState<CustomerProfile[]>([]);
-  const [adminEmail, setAdminEmail] = useState('admin@unityleather.bd');
-  const [adminPassword, setAdminPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
   const [productError, setProductError] = useState('');
@@ -282,45 +285,84 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     setActiveTab(initialTab);
   }, [initialTab]);
 
-  const [adminToken, setAdminToken] = useState<string>(
-    () => sessionStorage.getItem('ul_admin_token') || ''
-  );
-
-  const adminHeaders = (tokenOverride?: string) => ({
+  // The legacy local-JSON admin session is not used by the static AI Studio deployment.
+  // Verify administrator access directly against the Firebase Auth identity and /admins/{uid}.
+  const adminHeaders = () => ({
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${tokenOverride ?? adminToken}`,
   });
 
-  const loadAdminData = async (tokenOverride?: string) => {
-    const tok = tokenOverride ?? adminToken;
-    try {
-      const statusRes = await fetch('/api/admin/auth-status', {
-        headers: tok ? { Authorization: `Bearer ${tok}` } : {},
-      });
-      const statusData = await statusRes.json();
-      setBootstrapped(Boolean(statusData.initialized));
-      setAuthenticated(Boolean(statusData.authenticated));
-      if (statusData.authenticated) {
-        const dashRes = await fetch('/api/admin/dashboard', {
-          headers: { Authorization: `Bearer ${tok}` },
-        });
-        if (dashRes.ok) {
-          const dash = await dashRes.json();
-          if (Array.isArray(dash.products)) setAdminProducts(dash.products);
-          setAdminOrders(dash.orders || []);
-          setAdminCustomers(dash.customers || []);
-        }
+  useEffect(() => {
+    sessionStorage.removeItem('ul_admin_token');
+    let mounted = true;
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!mounted) return;
+      setAuthChecked(false);
+
+      if (!user) {
+        setAdminUser(null);
+        setAuthenticated(false);
+        setAuthChecked(true);
+        return;
       }
-    } catch {
-      // Offline / dev fallback
+
+      try {
+        await user.reload();
+        const currentUser = auth.currentUser;
+        if (!currentUser || !currentUser.emailVerified) {
+          throw new Error('Use a Google account with a verified email address.');
+        }
+
+        const adminSnapshot = await getDocFromServer(doc(db, 'admins', currentUser.uid));
+        if (!adminSnapshot.exists() || adminSnapshot.data()?.active !== true) {
+          throw new Error('This Google account is not authorised as an active Unity Leather administrator.');
+        }
+
+        if (!mounted) return;
+        const storedProducts = await loadAdminProducts();
+        if (!mounted) return;
+        setAdminProducts(storedProducts);
+        await onRefreshStorefront();
+        setAdminUser(currentUser);
+        setAuthenticated(true);
+        setAuthError('');
+      } catch (error) {
+        if (auth.currentUser) {
+          await signOutFirebase().catch(() => undefined);
+        }
+        if (!mounted) return;
+        setAdminUser(null);
+        setAuthenticated(false);
+        setAuthError(
+          error instanceof Error
+            ? error.message
+            : 'Unable to verify administrator access. Check your connection and Firebase permissions.'
+        );
+      } finally {
+        if (mounted) setAuthChecked(true);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const handleAdminGoogleSignIn = async () => {
+    setAuthError('');
+    setAdminAuthBusy(true);
+    try {
+      await signInWithGooglePopup();
+      // onAuthStateChanged performs the server-backed administrator check.
+    } catch (error) {
+      setAuthError(
+        error instanceof Error ? error.message : 'Google sign-in was cancelled or failed.'
+      );
     } finally {
-      setAuthChecked(true);
+      setAdminAuthBusy(false);
     }
   };
-
-  useEffect(() => {
-    loadAdminData();
-  }, []);
 
   useEffect(() => {
     const unsubscribe = initGmailAuth(
@@ -630,7 +672,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             </div>
             <div className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider text-[#B58A4A] font-semibold">
               <Lock className="w-3.5 h-3.5" />
-              <span>{bootstrapped ? 'Admin Sign In' : 'Initialize Admin Account'}</span>
+              <span>Admin Sign In</span>
             </div>
             <h1 className="font-display text-3xl font-semibold text-[#24150F]">
               Unity Leather Admin Console
@@ -643,61 +685,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             </div>
           )}
 
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setAuthError('');
-              const endpoint = bootstrapped ? '/api/admin/login' : '/api/admin/bootstrap';
-              const res = await fetch(endpoint, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: adminEmail.trim(), password: adminPassword }),
-              });
-              const data = await res.json();
-              if (!res.ok) {
-                setAuthError(data.error || 'Authentication failed');
-                return;
-              }
-              if (data.token) {
-                sessionStorage.setItem('ul_admin_token', data.token);
-                setAdminToken(data.token);
-                await loadAdminData(data.token);
-              }
-            }}
-            className="space-y-4"
-          >
-            <div>
-              <label className="block text-xs font-semibold uppercase text-[#24150F] mb-1">
-                Admin Email
-              </label>
-              <input
-                type="email"
-                required
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-                className="w-full bg-[#F7F3EC] border border-[#E9DFD1] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase text-[#24150F] mb-1">
-                Password {bootstrapped ? '' : '(min 6 chars)'}
-              </label>
-              <input
-                type="password"
-                required
-                minLength={bootstrapped ? 1 : 6}
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                className="w-full bg-[#F7F3EC] border border-[#E9DFD1] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              className="w-full py-3 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318]"
-            >
-              {bootstrapped ? 'Unlock Console' : 'Create Admin & Unlock'}
-            </button>
-          </form>
+          <div className="space-y-3">
+            <p className="text-sm leading-6 text-[#6B5A4D] text-center">
+              Sign in with the Google account that has an active administrator record in Unity Leather.
+            </p>
+            <GoogleSignInButton
+              onClick={handleAdminGoogleSignIn}
+              disabled={adminAuthBusy}
+              label={adminAuthBusy ? 'Verifying Google account...' : 'Continue with Google'}
+            />
+          </div>
 
           <button
             type="button"
@@ -705,6 +702,53 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             className="w-full text-center text-xs text-[#382318] hover:underline"
           >
             Return to Storefront
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (authenticated) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-14">
+        <div className="bg-white border border-[#E9DFD1] p-7 sm:p-9 space-y-5">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#6B5A4D]">
+            <Check className="w-4 h-4 text-green-700" />
+            Administrator identity verified
+          </div>
+          <h1 className="font-display text-3xl font-semibold text-[#24150F]">
+            Unity Leather Admin Console
+          </h1>
+          <p className="text-sm text-[#6B5A4D]">
+            Signed in as <strong>{adminUser?.email || 'verified Google account'}</strong>.
+            Your Firebase account is verified and its administrator record is active.
+          </p>
+          <div className="border border-[#E9DFD1] bg-[#F7F3EC] p-4 space-y-2">
+            <p className="text-sm font-semibold text-[#24150F]">Store management is not connected yet</p>
+            <p className="text-sm leading-6 text-[#6B5A4D]">
+              This published AI Studio site is a static storefront. Product editing, inventory,
+              orders, coupons and store settings still depend on the Express admin API, which is
+              not part of this deployment. Those controls are intentionally unavailable here.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'home' })}
+            className="w-full py-3 border border-[#24150F] text-xs font-semibold uppercase tracking-wider"
+          >
+            Return to Storefront
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              await signOutFirebase();
+              setAdminUser(null);
+              setAuthenticated(false);
+            }}
+            className="w-full py-3 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider"
+          >
+            <LogOut className="w-3.5 h-3.5 inline mr-2" />
+            Sign out
           </button>
         </div>
       </div>
@@ -739,9 +783,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           <button
             type="button"
             onClick={async () => {
-              await fetch('/api/admin/logout', { method: 'POST', headers: adminHeaders() });
-              sessionStorage.removeItem('ul_admin_token');
-              setAdminToken('');
+              await signOutFirebase();
+              setAdminUser(null);
               setAuthenticated(false);
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider"
@@ -982,23 +1025,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       specifications: specs,
                     };
 
-                    const url = editingProductId
-                      ? `/api/admin/products/${editingProductId}`
-                      : '/api/admin/products';
-                    const method = editingProductId ? 'PUT' : 'POST';
-                    const res = await fetch(url, {
-                      method,
-                      headers: adminHeaders(),
-                      body: JSON.stringify(payload),
-                    });
-                    const data = await res.json();
-                    if (!res.ok) {
-                      setProductError(data.error || 'Could not save product.');
-                      return;
-                    }
-                    if (Array.isArray(data.products)) {
-                      setAdminProducts(data.products);
-                    }
+                    const productRecord = {
+                      ...payload,
+                      id: editingProductId || `ul-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                    } as Product;
+                    await saveAdminProduct(productRecord);
+                    setAdminProducts(await loadAdminProducts());
                     await onRefreshStorefront();
                     setStatusMsg(
                       editingProductId
@@ -1006,8 +1038,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         : `Added "${payload.name}" (${payload.isPublished ? 'Live on website' : 'Saved hidden'}).`
                     );
                     resetProductForm();
-                  } catch {
-                    setProductError('Network error while saving product.');
+                  } catch (error) {
+                    setProductError(error instanceof Error ? error.message : 'Could not save product to Firestore.');
                   } finally {
                     setSavingProduct(false);
                   }
@@ -1062,21 +1094,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         Upload your gathered PNG/JPG/WebP photos directly. First photo becomes the main card image.
                       </p>
                     </div>
-                    <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-[#24150F] text-[#F7F3EC] text-xs font-semibold uppercase tracking-wider hover:bg-[#382318]">
-                      <Upload className="w-3.5 h-3.5 text-[#B58A4A]" />
-                      <span>{uploadingImages ? 'Uploading...' : 'Upload Photos'}</span>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        multiple
-                        disabled={uploadingImages}
-                        onChange={(e) => {
-                          handlePhotoFilesUpload(e.target.files);
-                          e.target.value = '';
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
+                    <span className="inline-flex items-center gap-2 px-4 py-2 border border-[#B58A4A] bg-white text-xs font-semibold text-[#382318]">
+                      Image file uploads will be enabled after Firebase Storage is configured. Use a secure image URL below for now.
+                    </span>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
@@ -1084,7 +1104,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       type="text"
                       value={imageUrlInput}
                       onChange={(e) => setImageUrlInput(e.target.value)}
-                      placeholder="Or paste an image URL (/uploads/... or https://...)"
+                      placeholder="Paste a public HTTPS image URL"
                       className="flex-1 min-w-[220px] bg-white border border-[#E9DFD1] px-3 py-2 text-xs"
                     />
                     <button
@@ -1092,8 +1112,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       onClick={() => {
                         const url = imageUrlInput.trim();
                         if (!url) return;
+                        if (!url.startsWith('https://')) {
+                          setProductError('Use a public HTTPS image URL. Local upload is not configured yet.');
+                          return;
+                        }
                         setProdImages((prev) => (prev.includes(url) ? prev : [...prev, url]));
                         setImageUrlInput('');
+                        setProductError('');
                       }}
                       className="px-4 py-2 border border-[#24150F] bg-white text-xs font-semibold text-[#24150F] hover:bg-[#E9DFD1]"
                     >
@@ -1584,17 +1609,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await fetch('/api/admin/products/bulk-visibility', {
-                          method: 'POST',
-                          headers: adminHeaders(),
-                          body: JSON.stringify({ action: 'hide-samples' }),
-                        });
-                        const data = await res.json();
-                        if (res.ok && Array.isArray(data.products)) {
-                          setAdminProducts(data.products);
-                          await onRefreshStorefront();
-                          setStatusMsg('All sample listings hidden from public website.');
-                        }
+                        const updated = await setAllAdminProductsVisibility(adminProducts, false, true);
+                        setAdminProducts(updated);
+                        await onRefreshStorefront();
+                        setStatusMsg('All sample listings hidden from public website.');
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#B58A4A] bg-[#F7F3EC] text-[11px] font-semibold text-[#24150F] hover:bg-[#E9DFD1]"
                     >
@@ -1604,17 +1622,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <button
                       type="button"
                       onClick={async () => {
-                        const res = await fetch('/api/admin/products/bulk-visibility', {
-                          method: 'POST',
-                          headers: adminHeaders(),
-                          body: JSON.stringify({ action: 'publish-all' }),
-                        });
-                        const data = await res.json();
-                        if (res.ok && Array.isArray(data.products)) {
-                          setAdminProducts(data.products);
-                          await onRefreshStorefront();
-                          setStatusMsg('All catalog products set live on website.');
-                        }
+                        const updated = await setAllAdminProductsVisibility(adminProducts, true);
+                        setAdminProducts(updated);
+                        await onRefreshStorefront();
+                        setStatusMsg('All catalog products set live on website.');
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#24150F] text-[#F7F3EC] text-[11px] font-semibold hover:bg-[#382318]"
                     >
@@ -1728,21 +1739,16 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                             <button
                               type="button"
                               onClick={async () => {
-                                const res = await fetch(`/api/admin/products/${p.id}`, {
-                                  method: 'PUT',
-                                  headers: adminHeaders(),
-                                  body: JSON.stringify({ isPublished: !isLive }),
-                                });
-                                const data = await res.json();
-                                if (res.ok && Array.isArray(data.products)) {
-                                  setAdminProducts(data.products);
-                                  await onRefreshStorefront();
-                                  setStatusMsg(
-                                    `"${p.name}" is now ${
-                                      !isLive ? 'visible on the website' : 'hidden from the website'
-                                    }.`
-                                  );
-                                }
+                                await setAdminProductVisibility(p.id, !isLive);
+                                setAdminProducts((current) => current.map((item) =>
+                                  item.id === p.id ? { ...item, isPublished: !isLive } : item
+                                ));
+                                await onRefreshStorefront();
+                                setStatusMsg(
+                                  `"${p.name}" is now ${
+                                    !isLive ? 'visible on the website' : 'hidden from the website'
+                                  }.`
+                                );
                               }}
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 font-semibold border transition-colors ${
                                 isLive
@@ -1777,14 +1783,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                                 <button
                                   type="button"
                                   onClick={async () => {
-                                    const res = await fetch(`/api/admin/products/${p.id}`, {
-                                      method: 'DELETE',
-                                      headers: { Authorization: `Bearer ${adminToken}` },
-                                    });
-                                    const data = await res.json();
-                                    if (res.ok && Array.isArray(data.products)) {
-                                      setAdminProducts(data.products);
-                                    }
+                                    await deleteAdminProduct(p.id);
+                                    setAdminProducts((current) => current.filter((item) => item.id !== p.id));
                                     setConfirmDeleteId(null);
                                     if (editingProductId === p.id) resetProductForm();
                                     await onRefreshStorefront();
@@ -1917,7 +1917,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                             headers: adminHeaders(),
                             body: JSON.stringify({ status: e.target.value }),
                           });
-                          await loadAdminData();
+                          await onRefreshStorefront();
                           setStatusMsg(`Order ${ord.id} status updated.`);
                         }}
                         className="bg-[#F7F3EC] border border-[#E9DFD1] px-2.5 py-1.5 text-xs"

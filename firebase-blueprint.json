@@ -40,17 +40,25 @@
           "description": "Bounded list of up to 10 saved delivery addresses."
         },
         "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of profile creation."
+          "type": "object",
+          "description": "Firestore Timestamp value; write timestamps using serverTimestamp(), never client ISO date strings.",
+          "x-firestore-type": "timestamp"
         },
         "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of last profile update."
+          "type": "object",
+          "description": "Firestore Timestamp value; write timestamps using serverTimestamp(), never client ISO date strings.",
+          "x-firestore-type": "timestamp"
         }
       },
-      "required": ["uid", "name", "email", "district", "savedAddresses", "createdAt", "updatedAt"]
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "district",
+        "savedAddresses",
+        "createdAt",
+        "updatedAt"
+      ]
     },
     "Wishlist": {
       "title": "Wishlist",
@@ -69,16 +77,20 @@
           "description": "Bounded array of product IDs (max 100)."
         },
         "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of last update."
+          "type": "object",
+          "description": "Firestore Timestamp value; write timestamps using serverTimestamp(), never client ISO date strings.",
+          "x-firestore-type": "timestamp"
         }
       },
-      "required": ["userId", "productIds", "updatedAt"]
+      "required": [
+        "userId",
+        "productIds",
+        "updatedAt"
+      ]
     },
     "OrderRecord": {
       "title": "OrderRecord",
-      "description": "Footwear order record placed by a verified customer.",
+      "description": "Order schema reference only. Client-side order creation is disabled until a trusted backend validates prices, stock, delivery fees and discounts.",
       "type": "object",
       "properties": {
         "id": {
@@ -137,7 +149,9 @@
         },
         "paymentMethod": {
           "type": "string",
-          "enum": ["Cash on Delivery", "bKash", "Nagad", "Card / SSLCommerz"]
+          "enum": [
+            "Cash on Delivery"
+          ]
         },
         "couponCode": {
           "type": "string",
@@ -160,19 +174,22 @@
             "Packed",
             "In Transit",
             "Delivered"
-          ]
+          ],
+          "description": "Server-controlled order status; client cannot create or update orders."
         },
         "items": {
           "type": "array",
           "description": "Ordered footwear items (1 to 50 items)."
         },
         "createdAt": {
-          "type": "string",
-          "format": "date-time"
+          "type": "object",
+          "x-firestore-type": "timestamp",
+          "description": "Firestore Timestamp value; write timestamps using serverTimestamp(), never client ISO date strings."
         },
         "updatedAt": {
-          "type": "string",
-          "format": "date-time"
+          "type": "object",
+          "x-firestore-type": "timestamp",
+          "description": "Firestore Timestamp value; write timestamps using serverTimestamp(), never client ISO date strings."
         }
       },
       "required": [
@@ -197,7 +214,7 @@
     },
     "VerifiedReview": {
       "title": "VerifiedReview",
-      "description": "Verified customer review linked to a persisted order.",
+      "description": "Review schema reference only. Client writes are disabled; verification and publication require trusted order eligibility checks.",
       "type": "object",
       "properties": {
         "id": {
@@ -248,8 +265,9 @@
           "type": "boolean"
         },
         "createdAt": {
-          "type": "string",
-          "format": "date-time"
+          "type": "object",
+          "x-firestore-type": "timestamp",
+          "description": "Firestore Timestamp value; write timestamps using serverTimestamp(), never client ISO date strings."
         }
       },
       "required": [
@@ -276,33 +294,53 @@
           "maxLength": 180
         },
         "createdAt": {
-          "type": "string",
-          "format": "date-time"
+          "type": "object",
+          "x-firestore-type": "timestamp",
+          "description": "Firestore Timestamp value; write timestamps using serverTimestamp(), never client ISO date strings."
+        },
+        "active": {
+          "type": "boolean",
+          "const": true,
+          "description": "Must be true for admin authorization. Membership is provisioned out-of-band; clients cannot grant roles."
         }
       },
-      "required": ["email", "createdAt"]
+      "required": [
+        "email",
+        "active",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserProfile" },
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
       "description": "Private customer profile and saved delivery addresses (PII isolated to owner and admin)."
     },
     "/wishlists/{userId}": {
-      "schema": { "$ref": "#/entities/Wishlist" },
+      "schema": {
+        "$ref": "#/entities/Wishlist"
+      },
       "description": "Customer footwear wishlist synced across devices."
     },
     "/orders/{orderId}": {
-      "schema": { "$ref": "#/entities/OrderRecord" },
-      "description": "Customer footwear orders synced across sessions."
+      "schema": {
+        "$ref": "#/entities/OrderRecord"
+      },
+      "description": "Reserved for trusted backend writes only; client create/update/delete denied."
     },
     "/reviews/{reviewId}": {
-      "schema": { "$ref": "#/entities/VerifiedReview" },
-      "description": "Verified customer footwear reviews tied to an existing order."
+      "schema": {
+        "$ref": "#/entities/VerifiedReview"
+      },
+      "description": "Publicly readable only when published; client writes denied."
     },
     "/admins/{adminId}": {
-      "schema": { "$ref": "#/entities/AdminMember" },
-      "description": "Trusted admin role registry checked by security rules."
+      "schema": {
+        "$ref": "#/entities/AdminMember"
+      },
+      "description": "Trusted admin UID registry; active must be true and clients cannot mutate membership."
     }
   }
 }
